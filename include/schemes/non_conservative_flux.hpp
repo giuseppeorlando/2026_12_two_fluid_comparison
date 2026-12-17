@@ -23,16 +23,18 @@ namespace samurai {
     NonConservativeFlux(const EOS<Number>& EOS_phase1_,
                         const EOS<Number>& EOS_phase2_,
                         const TwoFluidModel model_,
-                        const BNClosure BN_closure_); // Constructor which accepts in input
-                                                      // the equations of state of the two phases,
-                                                      // the model and the closure (used only for BN)
+                        const BNClosure BN_closure_,
+                        const bool force_f_ = true); // Constructor which accepts in input
+                                                     // the equations of state of the two phases,
+                                                     // the model, the closure (used only for BN)
+                                                     // and whether to include the force f (used only for HTC_BN)
 
     virtual decltype(make_flux_based_scheme(std::declval<FluxDefinition<cfg>>())) make_flux() override;
     // Compute the flux over all the faces and directions
 
   private:
-    const TwoFluidModel model;      // Two-fluid model
-    const BNClosure     BN_closure; // Closure of the Baer-Nunziato model
+    const BNClosure BN_closure; // Closure of the Baer-Nunziato model
+    const bool      force_f;    // Include the force f = rho Y1 Y2 (s1 grad(T1) - s2 grad(T2)) of the HTC-BN model
 
     void compute_interface_quantities(const Number Y1,
                                       const Number rho1, const Number vel1, const Number p1,
@@ -53,8 +55,9 @@ namespace samurai {
   NonConservativeFlux<Field>::NonConservativeFlux(const EOS<Number>& EOS_phase1_,
                                                   const EOS<Number>& EOS_phase2_,
                                                   const TwoFluidModel model_,
-                                                  const BNClosure BN_closure_):
-    Flux<Field>(EOS_phase1_, EOS_phase2_), model(model_), BN_closure(BN_closure_) {}
+                                                  const BNClosure BN_closure_,
+                                                  const bool force_f_):
+    Flux<Field>(EOS_phase1_, EOS_phase2_, model_), BN_closure(BN_closure_), force_f(force_f_) {}
 
   // Interface velocity, interface pressure and interface work of a state
   //
@@ -65,10 +68,11 @@ namespace samurai {
                                                                 Number& velI, Number& pI, Number& workI) const {
     const auto Y2 = static_cast<Number>(1.0) - Y1;
 
-    if(model == TwoFluidModel::AllTopology) {
+    if(this->model == TwoFluidModel::AllTopology ||
+       this->model == TwoFluidModel::HTC_BN) {
       velI  = Y1*vel1 + Y2*vel2;       // Interface velocity
       pI    = Y2*p1 + Y1*p2;           // Interface pressure
-      workI = Y1*p2*vel1 + Y2*p1*vel2; // Interface work (different from pI*velI)
+      workI = Y1*p2*vel1 + Y2*p1*vel2; // Interface work (different from pI*velI, not used for HTC_BN)
     }
     else {
       // Weighting for the interface velocity
@@ -148,8 +152,12 @@ namespace samurai {
               ((qL(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_L)*
                (qL(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_L)); // TODO: Add treatment for vanishing volume fraction
     }
-    const auto p1_L = this->EOS_phase1.pres_value_Rhoe(rho1_L, e1_L);
-    const auto p2_L = this->EOS_phase2.pres_value_Rhoe(rho2_L, e2_L);
+    const auto p1_L = (this->model == TwoFluidModel::HTC_BN) ?
+                      this->EOS_phase1.pres_value_Rhos(rho1_L, m1E1_L*inv_m1_L) : // the slot stores alpha1 rho1 s1
+                      this->EOS_phase1.pres_value_Rhoe(rho1_L, e1_L);
+    const auto p2_L = (this->model == TwoFluidModel::HTC_BN) ?
+                      this->EOS_phase2.pres_value_Rhos(rho2_L, m2E2_L*inv_m2_L) : // the slot stores alpha2 rho2 s2
+                      this->EOS_phase2.pres_value_Rhoe(rho2_L, e2_L);
 
     Number velI_L, pI_L, workI_L;
     compute_interface_quantities(Y1_L, rho1_L, vel1_L, p1_L, rho2_L, vel2_L, p2_L, velI_L, pI_L, workI_L);
@@ -187,8 +195,12 @@ namespace samurai {
               ((qR(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_R)*
                (qR(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_R)); // TODO: Add treatment for vanishing volume fraction
     }
-    const auto p1_R = this->EOS_phase1.pres_value_Rhoe(rho1_R, e1_R);
-    const auto p2_R = this->EOS_phase2.pres_value_Rhoe(rho2_R, e2_R);
+    const auto p1_R = (this->model == TwoFluidModel::HTC_BN) ?
+                      this->EOS_phase1.pres_value_Rhos(rho1_R, m1E1_R*inv_m1_R) : // the slot stores alpha1 rho1 s1
+                      this->EOS_phase1.pres_value_Rhoe(rho1_R, e1_R);
+    const auto p2_R = (this->model == TwoFluidModel::HTC_BN) ?
+                      this->EOS_phase2.pres_value_Rhos(rho2_R, m2E2_R*inv_m2_R) : // the slot stores alpha2 rho2 s2
+                      this->EOS_phase2.pres_value_Rhoe(rho2_R, e2_R);
 
     Number velI_R, pI_R, workI_R;
     compute_interface_quantities(Y1_R, rho1_R, vel1_R, p1_R, rho2_R, vel2_R, p2_R, velI_R, pI_R, workI_R);
@@ -208,12 +220,42 @@ namespace samurai {
                                                        (static_cast<Number>(0.5)*
                                                         (alpha1_L + alpha1_R));
 
-    F_minus(Indices::ALPHA1_RHO1_E1_INDEX) = -workI_L*
-                                              (static_cast<Number>(0.5)*
-                                               (alpha1_L + alpha1_R));
-    F_plus(Indices::ALPHA1_RHO1_E1_INDEX)  = -workI_R*
-                                              (static_cast<Number>(0.5)*
-                                               (alpha1_L + alpha1_R));
+    if(this->model == TwoFluidModel::HTC_BN) {
+      // No non-conservative term in the entropy equations
+      F_minus(Indices::ALPHA1_RHO1_S1_INDEX) = static_cast<Number>(0.0);
+      F_plus(Indices::ALPHA1_RHO1_S1_INDEX)  = static_cast<Number>(0.0);
+
+      // Force f = rho Y1 Y2 (s1 grad(T1) - s2 grad(T2)) in the momentum equation of phase 1 (opposite for phase 2).
+      // It is discretized as pI grad(alpha1): coefficient rho Y1 Y2 s_k from the state,
+      // temperature averaged at the face
+      if(force_f) {
+        const auto rhoY1Y2_L = m1_L*m2_L/(m1_L + m2_L);
+        const auto s1_L      = m1E1_L*inv_m1_L; // the slot stores alpha1 rho1 s1
+        const auto s2_L      = m2E2_L*inv_m2_L; // the slot stores alpha2 rho2 s2
+        const auto T1_L      = this->EOS_phase1.T_value_RhoP(rho1_L, p1_L);
+        const auto T2_L      = this->EOS_phase2.T_value_RhoP(rho2_L, p2_L);
+
+        const auto rhoY1Y2_R = m1_R*m2_R/(m1_R + m2_R);
+        const auto s1_R      = m1E1_R*inv_m1_R; // the slot stores alpha1 rho1 s1
+        const auto s2_R      = m2E2_R*inv_m2_R; // the slot stores alpha2 rho2 s2
+        const auto T1_R      = this->EOS_phase1.T_value_RhoP(rho1_R, p1_R);
+        const auto T2_R      = this->EOS_phase2.T_value_RhoP(rho2_R, p2_R);
+
+        const auto T1_face = static_cast<Number>(0.5)*(T1_L + T1_R);
+        const auto T2_face = static_cast<Number>(0.5)*(T2_L + T2_R);
+
+        F_minus(Indices::ALPHA1_RHO1_U1_INDEX + curr_d) -= rhoY1Y2_L*(s1_L*T1_face - s2_L*T2_face);
+        F_plus(Indices::ALPHA1_RHO1_U1_INDEX + curr_d)  -= rhoY1Y2_R*(s1_R*T1_face - s2_R*T2_face);
+      }
+    }
+    else {
+      F_minus(Indices::ALPHA1_RHO1_E1_INDEX) = -workI_L*
+                                                (static_cast<Number>(0.5)*
+                                                 (alpha1_L + alpha1_R));
+      F_plus(Indices::ALPHA1_RHO1_E1_INDEX)  = -workI_R*
+                                                (static_cast<Number>(0.5)*
+                                                 (alpha1_L + alpha1_R));
+    }
 
     F_minus(Indices::ALPHA2_RHO2_U2_INDEX + curr_d) = -F_minus(Indices::ALPHA1_RHO1_U1_INDEX + curr_d);
     F_plus(Indices::ALPHA2_RHO2_U2_INDEX + curr_d)  = -F_plus(Indices::ALPHA1_RHO1_U1_INDEX + curr_d);

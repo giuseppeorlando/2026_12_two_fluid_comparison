@@ -38,6 +38,10 @@ namespace Utilities {
     static constexpr std::size_t ALPHA2_RHO2_U2_INDEX = ALPHA2_RHO2_INDEX + 1;
     static constexpr std::size_t ALPHA2_RHO2_E2_INDEX = ALPHA2_RHO2_U2_INDEX + dim;
 
+    // For the HTC-BN model the slots of the energies store the entropies alpha1 rho1 s1 and alpha2 rho2 s2
+    static constexpr std::size_t ALPHA1_RHO1_S1_INDEX = ALPHA1_RHO1_E1_INDEX;
+    static constexpr std::size_t ALPHA2_RHO2_S2_INDEX = ALPHA2_RHO2_E2_INDEX;
+
     static constexpr std::size_t NVARS = ALPHA2_RHO2_E2_INDEX + 1;
   };
 } // end of namespace

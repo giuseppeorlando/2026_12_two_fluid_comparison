@@ -23,8 +23,10 @@ namespace samurai {
                                           // for the flux (nonlinear in this case)
 
     RusanovFlux(const EOS<Number>& EOS_phase1_,
-                const EOS<Number>& EOS_phase2_); // Constructor which accepts in input
-                                                 // the equations of state of the two phases
+                const EOS<Number>& EOS_phase2_,
+                const TwoFluidModel model_ = TwoFluidModel::AllTopology); // Constructor which accepts in input
+                                                                           // the equations of state of the two phases
+                                                                           // and the two-fluid model
 
     virtual decltype(make_flux_based_scheme(std::declval<FluxDefinition<cfg>>())) make_flux() override;
     // Compute the flux over all the faces and directions
@@ -39,8 +41,9 @@ namespace samurai {
   //
   template<class Field>
   RusanovFlux<Field>::RusanovFlux(const EOS<Number>& EOS_phase1_,
-                                  const EOS<Number>& EOS_phase2_):
-    Flux<Field>(EOS_phase1_, EOS_phase2_) {}
+                                  const EOS<Number>& EOS_phase2_,
+                                  const TwoFluidModel model_):
+    Flux<Field>(EOS_phase1_, EOS_phase2_, model_) {}
 
   // Implementation of a Rusanov flux
   //
@@ -105,7 +108,9 @@ namespace samurai {
               ((qL(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_L)*
                (qL(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_L)); // TODO: Add treatment for vanishing volume fraction
     }
-    const auto p1_L = this->EOS_phase1.pres_value_Rhoe(rho1_L, e1_L);
+    const auto p1_L = (this->model == TwoFluidModel::HTC_BN) ?
+                      this->EOS_phase1.pres_value_Rhos(rho1_L, m1E1_L*inv_m1_L) : // the slot stores alpha1 rho1 s1
+                      this->EOS_phase1.pres_value_Rhoe(rho1_L, e1_L);
     const auto c1_L = this->EOS_phase1.c_value_RhoP(rho1_L, p1_L);
 
     #ifdef VERBOSE_FLUX
@@ -129,7 +134,9 @@ namespace samurai {
               ((qL(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_L)*
                (qL(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_L)); // TODO: Add treatment for vanishing volume fraction
     }
-    const auto p2_L = this->EOS_phase2.pres_value_Rhoe(rho2_L, e2_L);
+    const auto p2_L = (this->model == TwoFluidModel::HTC_BN) ?
+                      this->EOS_phase2.pres_value_Rhos(rho2_L, m2E2_L*inv_m2_L) : // the slot stores alpha2 rho2 s2
+                      this->EOS_phase2.pres_value_Rhoe(rho2_L, e2_L);
     const auto c2_L = this->EOS_phase2.c_value_RhoP(rho2_L, p2_L);
 
     #ifdef VERBOSE_FLUX
@@ -197,7 +204,9 @@ namespace samurai {
               ((qR(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_R)*
                (qR(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1_R)); // TODO: Add treatment for vanishing volume fraction
     }
-    const auto p1_R = this->EOS_phase1.pres_value_Rhoe(rho1_R, e1_R);
+    const auto p1_R = (this->model == TwoFluidModel::HTC_BN) ?
+                      this->EOS_phase1.pres_value_Rhos(rho1_R, m1E1_R*inv_m1_R) : // the slot stores alpha1 rho1 s1
+                      this->EOS_phase1.pres_value_Rhoe(rho1_R, e1_R);
     const auto c1_R = this->EOS_phase1.c_value_RhoP(rho1_R, p1_R);
 
     #ifdef VERBOSE_FLUX
@@ -221,7 +230,9 @@ namespace samurai {
               ((qR(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_R)*
                (qR(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2_R)); // TODO: Add treatment for vanishing volume fraction
     }
-    const auto p2_R = this->EOS_phase2.pres_value_Rhoe(rho2_R, e2_R);
+    const auto p2_R = (this->model == TwoFluidModel::HTC_BN) ?
+                      this->EOS_phase2.pres_value_Rhos(rho2_R, m2E2_R*inv_m2_R) : // the slot stores alpha2 rho2 s2
+                      this->EOS_phase2.pres_value_Rhoe(rho2_R, e2_R);
     const auto c2_R = this->EOS_phase2.c_value_RhoP(rho2_R, p2_R);
 
     #ifdef VERBOSE_FLUX
@@ -234,8 +245,22 @@ namespace samurai {
     #endif
 
     // Compute the flux
-    const auto lambda = std::max(std::max(std::abs(vel1_L_d) + c1_L, std::abs(vel1_R_d) + c1_R),
-                                 std::max(std::abs(vel2_L_d) + c2_L, std::abs(vel2_R_d) + c2_R));
+    auto lambda = std::max(std::max(std::abs(vel1_L_d) + c1_L, std::abs(vel1_R_d) + c1_R),
+                           std::max(std::abs(vel2_L_d) + c2_L, std::abs(vel2_R_d) + c2_R));
+    if(this->model == TwoFluidModel::HTC_BN) {
+      // The fast wave of HTC is not bounded by |u_k| + c_k: use |V| + |w| + fast speed at w = 0
+      const auto Y1_L  = m1_L/(m1_L + m2_L);
+      const auto V_L   = Y1_L*vel1_L_d + (static_cast<Number>(1.0) - Y1_L)*vel2_L_d;
+      const auto lam_L = std::abs(V_L) + std::abs(vel1_L_d - vel2_L_d)
+                       + HTC_fast_speed(this->EOS_phase1, this->EOS_phase2, Y1_L,
+                                        rho1_L, p1_L, m1E1_L*inv_m1_L, rho2_L, p2_L, m2E2_L*inv_m2_L);
+      const auto Y1_R  = m1_R/(m1_R + m2_R);
+      const auto V_R   = Y1_R*vel1_R_d + (static_cast<Number>(1.0) - Y1_R)*vel2_R_d;
+      const auto lam_R = std::abs(V_R) + std::abs(vel1_R_d - vel2_R_d)
+                       + HTC_fast_speed(this->EOS_phase1, this->EOS_phase2, Y1_R,
+                                        rho1_R, p1_R, m1E1_R*inv_m1_R, rho2_R, p2_R, m2E2_R*inv_m2_R);
+      lambda = std::max(lambda, std::max(lam_L, lam_R));
+    }
 
     return static_cast<Number>(0.5)*
            (this->evaluate_continuous_flux(qL, curr_d) +

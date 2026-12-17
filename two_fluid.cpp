@@ -50,6 +50,7 @@ int main(int argc, char* argv[]) {
   // Model parameters
   sim_param.model   = input.value("model", "all_topology");
   sim_param.closure = input.value("closure", "u1p2");
+  sim_param.force_f = input.value("force_f", true);
 
   // Numerical parameters
   sim_param.Courant = input.value("cfl", static_cast<Number>(0.2));
@@ -77,10 +78,13 @@ int main(int argc, char* argv[]) {
   app.add_option("--Tf", sim_param.Tf, "Final time")->capture_default_str()->group("Physical parameters");
 
   // Model parameters
-  app.add_option("--model", sim_param.model, "Two-fluid model (all_topology or bn)")
+  app.add_option("--model", sim_param.model, "Two-fluid model (all_topology, bn or htc_bn)")
                  ->capture_default_str()->group("Model parameters");
   app.add_option("--closure", sim_param.closure,
                  "Closure of the Baer-Nunziato model (u1p2, u2p1 or all_topology, only for bn)")
+                 ->capture_default_str()->group("Model parameters");
+  app.add_option("--force_f", sim_param.force_f,
+                 "Include the force f = rho Y1 Y2 (s1 grad(T1) - s2 grad(T2)) (only for htc_bn)")
                  ->capture_default_str()->group("Model parameters");
 
   // Numerical parameters

@@ -9,6 +9,7 @@
 
  "model": "all_topology",
  "closure": "u1p2",
+ "force_f": true,
 
  "cfl": 0.9,
 
