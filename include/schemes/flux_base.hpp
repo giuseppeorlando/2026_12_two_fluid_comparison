@@ -23,11 +23,14 @@ namespace samurai {
    * AllTopology -> uI = Y1 u1 + Y2 u2, pI = Y2 p1 + Y1 p2, interface work (pu)I = Y1 p2 u1 + Y2 p1 u2
    *                (Haegeman et al., Proc. R. Soc. A 2026)
    * BN          -> Baer-Nunziato model, with interface work pI*uI and closure given by BNClosure
+   * HTC_BN      -> HTC model in BN form (Ferrari et al., JCP 2025, eq. (70)): uI = Y1 u1 + Y2 u2, pI = Y2 p1 + Y1 p2,
+   *                force f = rho Y1 Y2 (s1 grad(T1) - s2 grad(T2)) in the momentum equations (it can be switched off)
+   *                and entropies alpha_k rho_k s_k transported with the mixture velocity (1D only)
    * HTC         -> HTC model in conservative form (Thomann and Dumbser, J. Sci. Comput. 2023, no thermal impulses),
    *                with state (alpha1, alpha1 rho1, rho V, alpha1 rho1 s1, alpha2 rho2, w, alpha2 rho2 s2)
    *                and the scheme of the same paper, with or without the Abgrall correction (1D only)
    */
-  enum class TwoFluidModel {AllTopology, BN, HTC};
+  enum class TwoFluidModel {AllTopology, BN, HTC_BN, HTC};
 
   /**
    * Closure of the Baer-Nunziato model, uI = beta u1 + (1 - beta) u2, pI = chi p1 + (1 - chi) p2,
@@ -39,7 +42,7 @@ namespace samurai {
   enum class BNClosure {U1P2, U2P1, AllTopology};
 
   /**
-   * Fast wave speed (relative to V) of the HTC model at w = 0: square root of the largest eigenvalue of the 2x2 matrix
+   * Fast wave speed (relative to V) of the HTC models at w = 0: square root of the largest eigenvalue of the 2x2 matrix
    * [[Y1 c1^2 + Y2 c2^2, sqrt(Y1 Y2) (X1 - X2)], [sqrt(Y1 Y2) (X1 - X2), Y2 ch1^2 + Y1 ch2^2]],
    * with X_k = c_k^2 - P_k s_k/rho_k, ch_k^2 = c_k^2 - 2 P_k s_k/rho_k + S_k s_k^2, P_k = dp_k/ds_k, S_k = dT_k/ds_k
    * (see NOTES/two_fluid_models.tex, Section 'Hyperbolicity of the HTC model in BN form').
@@ -108,7 +111,7 @@ namespace samurai {
     const EOS<Number>& EOS_phase1; // Pass it by reference because pure virtual (not so nice, maybe moving to pointers)
     const EOS<Number>& EOS_phase2; // Pass it by reference because pure virtual (not so nice, maybe moving to pointers)
 
-    const TwoFluidModel model; // Two-fluid model
+    const TwoFluidModel model; // Two-fluid model (for HTC_BN the slots of the energies store the entropies)
 
     FluxValue<cfg> evaluate_continuous_flux(const FluxValue<cfg>& q,
                                             const std::size_t curr_d); // Evaluate the 'continuous' flux for the state q
@@ -168,7 +171,9 @@ namespace samurai {
             ((q(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1)*
              (q(Indices::ALPHA1_RHO1_U1_INDEX + d)*inv_m1)); // TODO: Add treatment for vanishing volume fraction
     }
-    const auto pres1  = EOS_phase1.pres_value_Rhoe(rho1, e1);
+    const auto pres1  = (model == TwoFluidModel::HTC_BN) ?
+                        EOS_phase1.pres_value_Rhos(rho1, m1E1*inv_m1) : // the slot stores alpha1 rho1 s1
+                        EOS_phase1.pres_value_Rhoe(rho1, e1);
     const auto vel1_d = q(Indices::ALPHA1_RHO1_U1_INDEX + curr_d)*inv_m1;
                         // TODO: Add treatment for vanishing volume fraction
 
@@ -192,7 +197,9 @@ namespace samurai {
             ((q(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2)*
              (q(Indices::ALPHA2_RHO2_U2_INDEX + d)*inv_m2)); // TODO: Add treatment for vanishing volume fraction
     }
-    const auto pres2  = EOS_phase2.pres_value_Rhoe(rho2, e2);
+    const auto pres2  = (model == TwoFluidModel::HTC_BN) ?
+                        EOS_phase2.pres_value_Rhos(rho2, m2E2*inv_m2) : // the slot stores alpha2 rho2 s2
+                        EOS_phase2.pres_value_Rhoe(rho2, e2);
     const auto vel2_d = q(Indices::ALPHA2_RHO2_U2_INDEX + curr_d)*inv_m2;
                         // TODO: Add treatment for vanishing volume fraction
 
@@ -204,6 +211,14 @@ namespace samurai {
     res(Indices::ALPHA2_RHO2_U2_INDEX + curr_d) += alpha2*pres2;
     res(Indices::ALPHA2_RHO2_E2_INDEX) *= vel2_d;
     res(Indices::ALPHA2_RHO2_E2_INDEX) += alpha2*pres2*vel2_d;
+
+    // For the HTC-BN model the entropies are transported with the mixture velocity
+    if(model == TwoFluidModel::HTC_BN) {
+      const auto vel_d = (m1*vel1_d + m2*vel2_d)/(m1 + m2);
+
+      res(Indices::ALPHA1_RHO1_S1_INDEX) = q(Indices::ALPHA1_RHO1_S1_INDEX)*vel_d;
+      res(Indices::ALPHA2_RHO2_S2_INDEX) = q(Indices::ALPHA2_RHO2_S2_INDEX)*vel_d;
+    }
 
     return res;
   }

@@ -122,7 +122,7 @@ Riemann1D<Field>::prim2cons(const PrimitiveState& prim,
   q(Indices::ALPHA1_RHO1_U1_INDEX) = m1*prim.u1;
   q(Indices::ALPHA1_RHO1_E1_INDEX) = m1*(EOS_phase1.e_value_RhoP(prim.rho1, prim.p1) +
                                          static_cast<Number>(0.5)*prim.u1*prim.u1);
-  if(this->model == samurai::TwoFluidModel::HTC) {
+  if(this->model == samurai::TwoFluidModel::HTC_BN || this->model == samurai::TwoFluidModel::HTC) {
     q(Indices::ALPHA1_RHO1_S1_INDEX) = m1*EOS_phase1.s_value_Rhoe(prim.rho1,
                                                                   EOS_phase1.e_value_RhoP(prim.rho1, prim.p1));
   }
@@ -132,7 +132,7 @@ Riemann1D<Field>::prim2cons(const PrimitiveState& prim,
   q(Indices::ALPHA2_RHO2_U2_INDEX) = m2*prim.u2;
   q(Indices::ALPHA2_RHO2_E2_INDEX) = m2*(EOS_phase2.e_value_RhoP(prim.rho2, prim.p2) +
                                          static_cast<Number>(0.5)*prim.u2*prim.u2);
-  if(this->model == samurai::TwoFluidModel::HTC) {
+  if(this->model == samurai::TwoFluidModel::HTC_BN || this->model == samurai::TwoFluidModel::HTC) {
     q(Indices::ALPHA2_RHO2_S2_INDEX) = m2*EOS_phase2.s_value_Rhoe(prim.rho2,
                                                                   EOS_phase2.e_value_RhoP(prim.rho2, prim.p2));
   }

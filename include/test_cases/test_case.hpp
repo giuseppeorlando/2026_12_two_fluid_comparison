@@ -14,8 +14,8 @@
  * - init_variables sets the conserved variables on the mesh already created by the solver
  *   (the auxiliary fields are then computed by the solver from the conserved variables);
  * - apply_bcs attaches the boundary conditions to the conserved variables.
- * The two-fluid model is set by the solver before the initialization, since for the HTC model
- * the slots of the momenta and of the energies store other variables.
+ * The two-fluid model is set by the solver before the initialization, since for the HTC-BN model
+ * the slots of the energies store the entropies.
  * The parameters of each test case are read by its constructor from a dedicated json file.
  */
 template<class Field>
