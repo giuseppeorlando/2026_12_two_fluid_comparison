@@ -42,6 +42,11 @@ namespace Utilities {
     static constexpr std::size_t ALPHA1_RHO1_S1_INDEX = ALPHA1_RHO1_E1_INDEX;
     static constexpr std::size_t ALPHA2_RHO2_S2_INDEX = ALPHA2_RHO2_E2_INDEX;
 
+    // For the HTC model (1D) the slots of the phase momenta store the mixture momentum rho V
+    // and the relative velocity w = u1 - u2 (the slots of the energies store the entropies as for HTC-BN)
+    static constexpr std::size_t RHO_V_INDEX = ALPHA1_RHO1_U1_INDEX;
+    static constexpr std::size_t W_INDEX     = ALPHA2_RHO2_U2_INDEX;
+
     static constexpr std::size_t NVARS = ALPHA2_RHO2_E2_INDEX + 1;
   };
 } // end of namespace

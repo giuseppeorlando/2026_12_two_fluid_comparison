@@ -26,8 +26,11 @@ namespace samurai {
    * HTC_BN      -> HTC model in BN form (Ferrari et al., JCP 2025, eq. (70)): uI = Y1 u1 + Y2 u2, pI = Y2 p1 + Y1 p2,
    *                force f = rho Y1 Y2 (s1 grad(T1) - s2 grad(T2)) in the momentum equations (it can be switched off)
    *                and entropies alpha_k rho_k s_k transported with the mixture velocity (1D only)
+   * HTC         -> HTC model in conservative form (Thomann and Dumbser, J. Sci. Comput. 2023, no thermal impulses),
+   *                with state (alpha1, alpha1 rho1, rho V, alpha1 rho1 s1, alpha2 rho2, w, alpha2 rho2 s2)
+   *                and the scheme of the same paper, with or without the Abgrall correction (1D only)
    */
-  enum class TwoFluidModel {AllTopology, BN, HTC_BN};
+  enum class TwoFluidModel {AllTopology, BN, HTC_BN, HTC};
 
   /**
    * Closure of the Baer-Nunziato model, uI = beta u1 + (1 - beta) u2, pI = chi p1 + (1 - chi) p2,

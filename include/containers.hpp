@@ -22,9 +22,10 @@ struct Simulation_Parameters {
   T Tf;
 
   // Model parameters
-  std::string model;   // Two-fluid model ("all_topology", "bn" or "htc_bn")
-  std::string closure; // Closure of the Baer-Nunziato model ("u1p2", "u2p1" or "all_topology", only for "bn")
-  bool        force_f; // Include the force f = rho Y1 Y2 (s1 grad(T1) - s2 grad(T2)) (only for "htc_bn")
+  std::string model;              // Two-fluid model ("all_topology", "bn", "htc_bn" or "htc")
+  std::string closure;            // Closure of the Baer-Nunziato model ("u1p2", "u2p1" or "all_topology", only for bn)
+  bool        force_f;            // Include the force f = rho Y1 Y2 (s1 grad(T1) - s2 grad(T2)) (only for "htc_bn")
+  bool        abgrall_correction; // Apply the Abgrall correction (only for "htc")
 
   // Numerical parameters
   T Courant;
