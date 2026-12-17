@@ -24,6 +24,15 @@ namespace samurai {
     inline static constexpr std::size_t flux_stencil_size = 2;
   #endif
 
+  #ifdef ORDER_2
+    /**
+     * Set of primitive variables employed for the reconstruction:
+     * Density -> (alpha1, rho1, u1, p1, rho2, u2, p2)
+     * Entropy -> (alpha1, s1, u1, p1, s2, u2, p2) (Crouzet et al., ESAIM Proc. 2013)
+     */
+    enum class ReconstructionVariables {Density, Entropy};
+  #endif
+
   /**
    * Two-fluid model:
    * AllTopology -> uI = Y1 u1 + Y2 u2, pI = Y2 p1 + Y1 p2, interface work (pu)I = Y1 p2 u1 + Y2 p1 u2
@@ -113,6 +122,11 @@ namespace samurai {
 
     inline std::string get_flux_name() const; // Get the name of the numerical flux
 
+    #ifdef ORDER_2
+      inline void set_reconstruction_variables(const ReconstructionVariables recon_vars_);
+      // Set the primitive variables employed for the reconstruction
+    #endif
+
     virtual decltype(make_flux_based_scheme(std::declval<FluxDefinition<cfg>>())) make_flux() = 0;
     // Compute the flux over all the faces and directions
 
@@ -130,6 +144,9 @@ namespace samurai {
       FluxValue<cfg> cons2prim(const FluxValue<cfg>& cons) const; // Conversion from conserved to primitive variables
 
       FluxValue<cfg> prim2cons(const FluxValue<cfg>& prim) const; // Conversion from primitive to conserved variables
+
+      ReconstructionVariables recon_vars = ReconstructionVariables::Density; // Primitive variables
+                                                                              // employed for the reconstruction
     #endif
 
   private:
@@ -241,6 +258,13 @@ namespace samurai {
   // Implement functions for second order scheme
   //
   #ifdef ORDER_2
+    // Set the primitive variables employed for the reconstruction
+    //
+    template<class Field>
+    inline void Flux<Field>::set_reconstruction_variables(const ReconstructionVariables recon_vars_) {
+      recon_vars = recon_vars_;
+    }
+
     // Conversion from conserved to primitive variables
     //
     template<class Field>
@@ -272,9 +296,15 @@ namespace samurai {
       if(model == TwoFluidModel::HTC_BN) {
         // The slot of the energy stores alpha1 rho1 s1
         prim(Indices::P1_INDEX) = EOS_phase1.pres_value_Rhos(rho1, m1E1*inv_m1);
+        if(recon_vars == ReconstructionVariables::Entropy) {
+          prim(Indices::S1_INDEX) = m1E1*inv_m1;
+        }
       }
       else {
         prim(Indices::P1_INDEX) = EOS_phase1.pres_value_Rhoe(rho1, e1);
+        if(recon_vars == ReconstructionVariables::Entropy) {
+          prim(Indices::S1_INDEX) = EOS_phase1.s_value_Rhoe(rho1, e1);
+        }
       }
 
       // Proceed with phase 2
@@ -292,9 +322,15 @@ namespace samurai {
       if(model == TwoFluidModel::HTC_BN) {
         // The slot of the energy stores alpha2 rho2 s2
         prim(Indices::P2_INDEX) = EOS_phase2.pres_value_Rhos(rho2, m2E2*inv_m2);
+        if(recon_vars == ReconstructionVariables::Entropy) {
+          prim(Indices::S2_INDEX) = m2E2*inv_m2;
+        }
       }
       else {
         prim(Indices::P2_INDEX) = EOS_phase2.pres_value_Rhoe(rho2, e2);
+        if(recon_vars == ReconstructionVariables::Entropy) {
+          prim(Indices::S2_INDEX) = EOS_phase2.s_value_Rhoe(rho2, e2);
+        }
       }
 
       // Return computed primitive variables
@@ -310,10 +346,14 @@ namespace samurai {
 
       // Pre-fetch variables that will be used several times so as to exploit possible vectorization
       const auto alpha1 = prim(Indices::ALPHA1_INDEX);
-      const auto rho1   = prim(Indices::RHO1_INDEX);
       const auto p1     = prim(Indices::P1_INDEX);
-      const auto rho2   = prim(Indices::RHO2_INDEX);
       const auto p2     = prim(Indices::P2_INDEX);
+      const auto rho1   = (recon_vars == ReconstructionVariables::Entropy) ?
+                          EOS_phase1.rho_value_Ps(p1, prim(Indices::S1_INDEX)) :
+                          prim(Indices::RHO1_INDEX);
+      const auto rho2   = (recon_vars == ReconstructionVariables::Entropy) ?
+                          EOS_phase2.rho_value_Ps(p2, prim(Indices::S2_INDEX)) :
+                          prim(Indices::RHO2_INDEX);
 
       // Start with phase 1
       cons(Indices::ALPHA1_INDEX) = alpha1;
@@ -328,7 +368,9 @@ namespace samurai {
       }
       cons(Indices::ALPHA1_RHO1_E1_INDEX) = m1*E1;
       if(model == TwoFluidModel::HTC_BN) {
-        const auto s1 = EOS_phase1.s_value_Rhoe(rho1, EOS_phase1.e_value_RhoP(rho1, p1));
+        const auto s1 = (recon_vars == ReconstructionVariables::Entropy) ?
+                        prim(Indices::S1_INDEX) :
+                        EOS_phase1.s_value_Rhoe(rho1, EOS_phase1.e_value_RhoP(rho1, p1));
         cons(Indices::ALPHA1_RHO1_S1_INDEX) = m1*s1;
       }
 
@@ -344,7 +386,9 @@ namespace samurai {
       }
       cons(Indices::ALPHA2_RHO2_E2_INDEX) = m2*E2;
       if(model == TwoFluidModel::HTC_BN) {
-        const auto s2 = EOS_phase2.s_value_Rhoe(rho2, EOS_phase2.e_value_RhoP(rho2, p2));
+        const auto s2 = (recon_vars == ReconstructionVariables::Entropy) ?
+                        prim(Indices::S2_INDEX) :
+                        EOS_phase2.s_value_Rhoe(rho2, EOS_phase2.e_value_RhoP(rho2, p2));
         cons(Indices::ALPHA2_RHO2_S2_INDEX) = m2*s2;
       }
 

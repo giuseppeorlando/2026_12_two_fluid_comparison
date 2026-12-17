@@ -48,6 +48,9 @@ public:
   virtual T s_value_Rhoe(const T rho, const T e) const = 0; // Function to compute the specific entropy
                                                             // from density and internal energy
 
+  virtual T rho_value_Ps(const T pres, const T s) const = 0; // Function to compute the density
+                                                             // from pressure and specific entropy
+
   virtual T pres_value_Rhos(const T rho, const T s) const = 0; // Function to compute the pressure
                                                                // from density and specific entropy
 
@@ -133,6 +136,9 @@ public:
 
   virtual T s_value_Rhoe(const T rho, const T e) const override; // Function to compute the specific entropy
                                                                  // from density and internal energy
+
+  virtual T rho_value_Ps(const T pres, const T s) const override; // Function to compute the density
+                                                                  // from pressure and specific entropy
 
   virtual T pres_value_Rhos(const T rho, const T s) const override; // Function to compute the pressure
                                                                     // from density and specific entropy
@@ -260,6 +266,15 @@ T SG_EOS<T>::s_value_Rhoe(const T rho, const T e) const {
   const T v = static_cast<T>(1.0)/rho;
 
   return c_v*std::log(std::pow(v,gamma - static_cast<T>(1.0))*(e - q_infty - pi_infty*v)) + q_prime;
+}
+
+// Compute the density from pressure and specific entropy
+// (inverse of s = c_v*log(v^gamma*(p + pi_infty)/(gamma - 1)) + q_prime)
+//
+template<typename T>
+T SG_EOS<T>::rho_value_Ps(const T pres, const T s) const {
+  return std::pow((pres + pi_infty)/((gamma - static_cast<T>(1.0))*std::exp((s - q_prime)/c_v)),
+                  static_cast<T>(1.0)/gamma);
 }
 
 // Compute the pressure from density and specific entropy

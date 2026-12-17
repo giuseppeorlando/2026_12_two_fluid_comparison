@@ -47,10 +47,14 @@ namespace Utilities {
     static constexpr std::size_t RHO_V_INDEX = ALPHA1_RHO1_U1_INDEX;
     static constexpr std::size_t W_INDEX     = ALPHA2_RHO2_U2_INDEX;
 
+    // Indices of the primitive variables (the density slots store the specific entropies
+    // when the reconstruction is performed in entropy)
     static constexpr std::size_t RHO1_INDEX = ALPHA1_RHO1_INDEX;
+    static constexpr std::size_t S1_INDEX   = RHO1_INDEX;
     static constexpr std::size_t U1_INDEX   = ALPHA1_RHO1_U1_INDEX;
     static constexpr std::size_t P1_INDEX   = ALPHA1_RHO1_E1_INDEX;
     static constexpr std::size_t RHO2_INDEX = ALPHA2_RHO2_INDEX;
+    static constexpr std::size_t S2_INDEX   = RHO2_INDEX;
     static constexpr std::size_t U2_INDEX   = ALPHA2_RHO2_U2_INDEX;
     static constexpr std::size_t P2_INDEX   = ALPHA2_RHO2_E2_INDEX;
 

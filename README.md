@@ -22,6 +22,7 @@ To build the executable, run
 ```
 
 The second order scheme (MUSCL reconstruction and SSP-RK2 time integration) is enabled by uncommenting `#define ORDER_2` in `include/schemes/flux_base.hpp`.
+The primitive variables employed for the reconstruction are selected through the key `reconstruction` of the input file: `density` (alpha1, rho1, u1, p1, rho2, u2, p2) or `entropy` (alpha1, s1, u1, p1, s2, u2, p2), as in Crouzet et al., ESAIM: Proceedings 40 (2013).
 The spatial dimension is fixed at compile time in `two_fluid.cpp`.
 
 The two-fluid model is selected through the key `model` of the input file:

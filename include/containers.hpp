@@ -31,6 +31,9 @@ struct Simulation_Parameters {
   // Numerical parameters
   T Courant;
 
+  std::string reconstruction; // Primitive variables employed for the reconstruction
+                              // ("density" or "entropy", only for ORDER_2)
+
   // Mesh parameters
   std::size_t min_level;
   std::size_t max_level;
