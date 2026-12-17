@@ -19,6 +19,23 @@ namespace samurai {
   inline static constexpr std::size_t flux_stencil_size = 2;
 
   /**
+   * Two-fluid model:
+   * AllTopology -> uI = Y1 u1 + Y2 u2, pI = Y2 p1 + Y1 p2, interface work (pu)I = Y1 p2 u1 + Y2 p1 u2
+   *                (Haegeman et al., Proc. R. Soc. A 2026)
+   * BN          -> Baer-Nunziato model, with interface work pI*uI and closure given by BNClosure
+   */
+  enum class TwoFluidModel {AllTopology, BN};
+
+  /**
+   * Closure of the Baer-Nunziato model, uI = beta u1 + (1 - beta) u2, pI = chi p1 + (1 - chi) p2,
+   * with chi such that the total entropy is conserved:
+   * U1P2        -> beta = 1 (uI = u1, pI = p2)
+   * U2P1        -> beta = 0 (uI = u2, pI = p1)
+   * AllTopology -> beta = Y1 (uI = Y1 u1 + Y2 u2, pI depending on the temperatures)
+   */
+  enum class BNClosure {U1P2, U2P1, AllTopology};
+
+  /**
    * Generic class to compute the flux between a left and right state
    */
   template<class Field>

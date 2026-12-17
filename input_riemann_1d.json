@@ -7,6 +7,9 @@
  "test_case": "riemann_1d",
  "test_case_param": "include/test_cases/cases/riemann_1d/riemann_1d.json",
 
+ "model": "all_topology",
+ "closure": "u1p2",
+
  "cfl": 0.9,
 
  "min-level": 16,

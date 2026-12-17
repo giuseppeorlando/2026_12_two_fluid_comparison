@@ -23,6 +23,10 @@ To build the executable, run
 
 The spatial dimension is fixed at compile time in `two_fluid.cpp`.
 
+The two-fluid model is selected through the key `model` of the input file:
+- `all_topology`: all-topology model with interfacial velocity uI = Y1 u1 + Y2 u2, interfacial pressure pI = Y2 p1 + Y1 p2 and interfacial work (pu)I = Y1 p2 u1 + Y2 p1 u2;
+- `bn`: Baer-Nunziato model with interfacial work pI uI. The closure is selected through the key `closure`: `u1p2` (uI = u1, pI = p2), `u2p1` (uI = u2, pI = p1) or `all_topology` (uI = Y1 u1 + Y2 u2, pI = (Y2 T2 p1 + Y1 T1 p2)/(Y1 T1 + Y2 T2)). In all cases the total entropy is conserved.
+
 The simulation is launched passing the input file as first argument, e.g.
 
 ```bash

@@ -21,6 +21,10 @@ struct Simulation_Parameters {
   T t0;
   T Tf;
 
+  // Model parameters
+  std::string model;   // Two-fluid model ("all_topology" or "bn")
+  std::string closure; // Closure of the Baer-Nunziato model ("u1p2", "u2p1" or "all_topology", only for "bn")
+
   // Numerical parameters
   T Courant;
 

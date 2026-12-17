@@ -47,6 +47,10 @@ int main(int argc, char* argv[]) {
   sim_param.t0 = input.value("t0", static_cast<Number>(0.0));
   sim_param.Tf = input.value("Tf", static_cast<Number>(0.007));
 
+  // Model parameters
+  sim_param.model   = input.value("model", "all_topology");
+  sim_param.closure = input.value("closure", "u1p2");
+
   // Numerical parameters
   sim_param.Courant = input.value("cfl", static_cast<Number>(0.2));
 
@@ -71,6 +75,13 @@ int main(int argc, char* argv[]) {
 
   app.add_option("--t0", sim_param.t0, "Initial time")->capture_default_str()->group("Physical parameters");
   app.add_option("--Tf", sim_param.Tf, "Final time")->capture_default_str()->group("Physical parameters");
+
+  // Model parameters
+  app.add_option("--model", sim_param.model, "Two-fluid model (all_topology or bn)")
+                 ->capture_default_str()->group("Model parameters");
+  app.add_option("--closure", sim_param.closure,
+                 "Closure of the Baer-Nunziato model (u1p2, u2p1 or all_topology, only for bn)")
+                 ->capture_default_str()->group("Model parameters");
 
   // Numerical parameters
   app.add_option("--cfl", sim_param.Courant, "The Courant number")->capture_default_str()->group("Numerical parameters");

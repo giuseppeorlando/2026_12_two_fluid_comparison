@@ -187,11 +187,41 @@ TwoFluidSolver<dim>::TwoFluidSolver(const xt::xtensor_fixed<double, xt::xshape<d
     // Apply boundary conditions
     test_case->apply_bcs(conserved_variables, EOS_phase1, EOS_phase2);
 
+    // Select the two-fluid model
+    samurai::TwoFluidModel model;
+    auto BN_closure = samurai::BNClosure::U1P2;
+    if(sim_param.model == "all_topology") {
+      model = samurai::TwoFluidModel::AllTopology;
+      print("Model: all_topology\n");
+    }
+    else if(sim_param.model == "bn") {
+      model = samurai::TwoFluidModel::BN;
+      if(sim_param.closure == "u1p2") {
+        BN_closure = samurai::BNClosure::U1P2;
+      }
+      else if(sim_param.closure == "u2p1") {
+        BN_closure = samurai::BNClosure::U2P1;
+      }
+      else if(sim_param.closure == "all_topology") {
+        BN_closure = samurai::BNClosure::AllTopology;
+      }
+      else {
+        throw std::invalid_argument("Unknown closure '" + sim_param.closure + "' "
+                                    "(admitted values: u1p2, u2p1, all_topology)");
+      }
+      print("Model: bn with closure " + sim_param.closure + "\n");
+    }
+    else {
+      throw std::invalid_argument("Unknown model '" + sim_param.model + "' "
+                                  "(admitted values: all_topology, bn)");
+    }
+
     // Initialize the numerical fluxes
     numerical_flux_cons = std::make_unique<samurai::RusanovFlux<Field>>(EOS_phase1, EOS_phase2);
     numerical_flux_cons->set_flux_name("Rusanov");
 
-    numerical_flux_non_cons = std::make_unique<samurai::NonConservativeFlux<Field>>(EOS_phase1, EOS_phase2);
+    numerical_flux_non_cons = std::make_unique<samurai::NonConservativeFlux<Field>>(EOS_phase1, EOS_phase2,
+                                                                                    model, BN_closure);
     numerical_flux_non_cons->set_flux_name("Non Conservative");
   }
 

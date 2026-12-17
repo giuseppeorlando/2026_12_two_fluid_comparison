@@ -21,13 +21,25 @@ namespace samurai {
                                           // for the flux (nonlinear in this case)
 
     NonConservativeFlux(const EOS<Number>& EOS_phase1_,
-                        const EOS<Number>& EOS_phase2_); // Constructor which accepts in input
-                                                         // the equations of state of the two phases
+                        const EOS<Number>& EOS_phase2_,
+                        const TwoFluidModel model_,
+                        const BNClosure BN_closure_); // Constructor which accepts in input
+                                                      // the equations of state of the two phases,
+                                                      // the model and the closure (used only for BN)
 
     virtual decltype(make_flux_based_scheme(std::declval<FluxDefinition<cfg>>())) make_flux() override;
     // Compute the flux over all the faces and directions
 
   private:
+    const TwoFluidModel model;      // Two-fluid model
+    const BNClosure     BN_closure; // Closure of the Baer-Nunziato model
+
+    void compute_interface_quantities(const Number Y1,
+                                      const Number rho1, const Number vel1, const Number p1,
+                                      const Number rho2, const Number vel2, const Number p2,
+                                      Number& velI, Number& pI, Number& workI) const;
+    // Interface velocity, interface pressure and interface work of a state
+
     void compute_discrete_flux(const FluxValue<cfg>& qL,
                                const FluxValue<cfg>& qR,
                                const std::size_t curr_d,
@@ -39,8 +51,47 @@ namespace samurai {
   //
   template<class Field>
   NonConservativeFlux<Field>::NonConservativeFlux(const EOS<Number>& EOS_phase1_,
-                                                  const EOS<Number>& EOS_phase2_):
-    Flux<Field>(EOS_phase1_, EOS_phase2_) {}
+                                                  const EOS<Number>& EOS_phase2_,
+                                                  const TwoFluidModel model_,
+                                                  const BNClosure BN_closure_):
+    Flux<Field>(EOS_phase1_, EOS_phase2_), model(model_), BN_closure(BN_closure_) {}
+
+  // Interface velocity, interface pressure and interface work of a state
+  //
+  template<class Field>
+  void NonConservativeFlux<Field>::compute_interface_quantities(const Number Y1,
+                                                                const Number rho1, const Number vel1, const Number p1,
+                                                                const Number rho2, const Number vel2, const Number p2,
+                                                                Number& velI, Number& pI, Number& workI) const {
+    const auto Y2 = static_cast<Number>(1.0) - Y1;
+
+    if(model == TwoFluidModel::AllTopology) {
+      velI  = Y1*vel1 + Y2*vel2;       // Interface velocity
+      pI    = Y2*p1 + Y1*p2;           // Interface pressure
+      workI = Y1*p2*vel1 + Y2*p1*vel2; // Interface work (different from pI*velI)
+    }
+    else {
+      // Weighting for the interface velocity
+      auto beta = static_cast<Number>(1.0); // U1P2
+      if(BN_closure == BNClosure::U2P1) {
+        beta = static_cast<Number>(0.0);
+      }
+      else if(BN_closure == BNClosure::AllTopology) {
+        beta = Y1;
+      }
+      velI = beta*vel1 + (static_cast<Number>(1.0) - beta)*vel2; // Interface velocity
+
+      // Weighting for the interface pressure such that the total entropy is conserved
+      // (chi = 0 for beta = 1, chi = 1 for beta = 0)
+      const auto T1  = this->EOS_phase1.T_value_RhoP(rho1, p1);
+      const auto T2  = this->EOS_phase2.T_value_RhoP(rho2, p2);
+      const auto chi = (static_cast<Number>(1.0) - beta)*T2/
+                       ((static_cast<Number>(1.0) - beta)*T2 + beta*T1);
+      pI = chi*p1 + (static_cast<Number>(1.0) - chi)*p2; // Interface pressure
+
+      workI = pI*velI; // Interface work
+    }
+  }
 
   // Implementation of a non-conservative flux
   //
@@ -73,17 +124,15 @@ namespace samurai {
     const auto m1E1_L   = qL(Indices::ALPHA1_RHO1_E1_INDEX);
     const auto m2E2_L   = qL(Indices::ALPHA2_RHO2_E2_INDEX);
 
-    // Interface velocity and interface pressure computed from left state
+    // Interface quantities computed from left state
     const auto inv_m1_L = static_cast<Number>(1.0)/m1_L; // TODO: Add treatment for vanishing volume fraction
     const auto inv_m2_L = static_cast<Number>(1.0)/m2_L; // TODO: Add treatment for vanishing volume fraction
 
     const auto Y1_L     = m1_L/(m1_L + m2_L);
     const auto vel1_L   = qL(Indices::ALPHA1_RHO1_U1_INDEX + curr_d)*inv_m1_L;
                           // TODO: Add treatment for vanishing volume fraction
-    const auto Y2_L     = static_cast<Number>(1.0) - Y1_L;
     const auto vel2_L   = qL(Indices::ALPHA2_RHO2_U2_INDEX + curr_d)*inv_m2_L;
                           // TODO: Add treatment for vanishing volume fraction
-    const auto velI_L   = Y1_L*vel1_L + Y2_L*vel2_L; // Interface velocity
 
     const auto rho1_L   = m1_L/alpha1_L; // TODO: Add treatment for vanishing volume fraction
     auto e1_L           = m1E1_L*inv_m1_L; // TODO: Add treatment for vanishing volume fraction
@@ -101,9 +150,9 @@ namespace samurai {
     }
     const auto p1_L = this->EOS_phase1.pres_value_Rhoe(rho1_L, e1_L);
     const auto p2_L = this->EOS_phase2.pres_value_Rhoe(rho2_L, e2_L);
-    const auto pI_L = Y2_L*p1_L + Y1_L*p2_L; // Interface pressure
 
-    const auto puI_L = Y1_L*p2_L*vel1_L + Y2_L*p1_L*vel2_L; // Interface work
+    Number velI_L, pI_L, workI_L;
+    compute_interface_quantities(Y1_L, rho1_L, vel1_L, p1_L, rho2_L, vel2_L, p2_L, velI_L, pI_L, workI_L);
 
     // Right state
     // Pre-fetch variables that will be used several times so as to exploit possible vectorization
@@ -114,17 +163,15 @@ namespace samurai {
     const auto m1E1_R   = qR(Indices::ALPHA1_RHO1_E1_INDEX);
     const auto m2E2_R   = qR(Indices::ALPHA2_RHO2_E2_INDEX);
 
-    // Interface velocity and interface pressure computed from right state
+    // Interface quantities computed from right state
     const auto inv_m1_R = static_cast<Number>(1.0)/m1_R; // TODO: Add treatment for vanishing volume fraction
     const auto inv_m2_R = static_cast<Number>(1.0)/m2_R; // TODO: Add treatment for vanishing volume fraction
 
     const auto Y1_R     = m1_R/(m1_R + m2_R);
     const auto vel1_R   = qR(Indices::ALPHA1_RHO1_U1_INDEX + curr_d)*inv_m1_R;
                           // TODO: Add treatment for vanishing volume fraction
-    const auto Y2_R     = static_cast<Number>(1.0) - Y1_R;
     const auto vel2_R   = qR(Indices::ALPHA2_RHO2_U2_INDEX + curr_d)*inv_m2_R;
                           // TODO: Add treatment for vanishing volume fraction
-    const auto velI_R   = Y1_R*vel1_R + Y2_R*vel2_R; // Interface velocity
 
     const auto rho1_R   = m1_R/alpha1_R; // TODO: Add treatment for vanishing volume fraction
     auto e1_R           = m1E1_R*inv_m1_R; // TODO: Add treatment for vanishing volume fraction
@@ -142,9 +189,9 @@ namespace samurai {
     }
     const auto p1_R = this->EOS_phase1.pres_value_Rhoe(rho1_R, e1_R);
     const auto p2_R = this->EOS_phase2.pres_value_Rhoe(rho2_R, e2_R);
-    const auto pI_R = Y2_R*p1_R + Y1_R*p2_R; // Interface pressure
 
-    const auto puI_R = Y1_R*p2_R*vel1_R + Y2_R*p1_R*vel2_R; // Interface work
+    Number velI_R, pI_R, workI_R;
+    compute_interface_quantities(Y1_R, rho1_R, vel1_R, p1_R, rho2_R, vel2_R, p2_R, velI_R, pI_R, workI_R);
 
     // Build the non conservative flux
     F_minus(Indices::ALPHA1_INDEX) = velI_L*
@@ -161,10 +208,10 @@ namespace samurai {
                                                        (static_cast<Number>(0.5)*
                                                         (alpha1_L + alpha1_R));
 
-    F_minus(Indices::ALPHA1_RHO1_E1_INDEX) = -puI_L*
+    F_minus(Indices::ALPHA1_RHO1_E1_INDEX) = -workI_L*
                                               (static_cast<Number>(0.5)*
                                                (alpha1_L + alpha1_R));
-    F_plus(Indices::ALPHA1_RHO1_E1_INDEX)  = -puI_R*
+    F_plus(Indices::ALPHA1_RHO1_E1_INDEX)  = -workI_R*
                                               (static_cast<Number>(0.5)*
                                                (alpha1_L + alpha1_R));
 
