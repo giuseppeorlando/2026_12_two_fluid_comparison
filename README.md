@@ -21,6 +21,7 @@ To build the executable, run
 ./configure.sh
 ```
 
+The second order scheme (MUSCL reconstruction and SSP-RK2 time integration) is enabled by uncommenting `#define ORDER_2` in `include/schemes/flux_base.hpp`.
 The spatial dimension is fixed at compile time in `two_fluid.cpp`.
 
 The two-fluid model is selected through the key `model` of the input file:

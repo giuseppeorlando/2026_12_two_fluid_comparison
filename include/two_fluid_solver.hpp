@@ -190,6 +190,9 @@ TwoFluidSolver<dim>::TwoFluidSolver(const xt::xtensor_fixed<double, xt::xshape<d
       if(dim != 1) {
         throw std::invalid_argument("The model htc is implemented only in 1D (the curl terms are missing)");
       }
+      #ifdef ORDER_2
+        throw std::invalid_argument("The model htc is implemented only at first order");
+      #endif
       model = samurai::TwoFluidModel::HTC;
       print("Model: htc " + std::string(sim_param.abgrall_correction ? "with" : "without") + " Abgrall correction\n");
     }
@@ -593,18 +596,25 @@ void TwoFluidSolver<dim>::save(const std::string& suffix) {
 template<std::size_t dim>
 void TwoFluidSolver<dim>::run(const std::size_t nfiles) {
   // Default output arguments
-  filename = "Rusanov_Flux_order1";
+  #ifdef ORDER_2
+    filename = "Rusanov_Flux_order2";
+  #else
+    filename = "Rusanov_Flux_order1";
+  #endif
 
   const auto dt_save = Tf/static_cast<Number>(nfiles);
 
   // Auxiliary variables to save updated fields
   auto conserved_variables_np1 = samurai::make_vector_field<Number, Field::n_comp>("conserved_np1", mesh);
+  #ifdef ORDER_2
+    auto conserved_variables_old = samurai::make_vector_field<Number, Field::n_comp>("conserved_old", mesh);
+  #endif
 
   // Create the flux variables
   auto Rusanov_flux         = numerical_flux_cons->make_flux();
   auto NonConservative_flux = numerical_flux_non_cons->make_flux();
 
-  // Forward Euler step for the hyperbolic operator
+  // Forward Euler step for the hyperbolic operator (one stage of the SSP-RK2 scheme with ORDER_2)
   auto hyperbolic_step = [&]()
                          {
                            try {
@@ -658,7 +668,17 @@ void TwoFluidSolver<dim>::run(const std::size_t nfiles) {
     print(fmt::format("Iteration {}: t = {}, dt = {}", ++nt, t, dt));
 
     // Apply the numerical scheme
-    hyperbolic_step();
+    #ifdef ORDER_2
+      // SSP-RK2: two forward Euler steps and average with the initial state
+      conserved_variables_old = conserved_variables;
+      hyperbolic_step();
+      hyperbolic_step();
+      conserved_variables_np1 = static_cast<Number>(0.5)*
+                                (conserved_variables_old + conserved_variables);
+      samurai::swap(conserved_variables, conserved_variables_np1);
+    #else
+      hyperbolic_step();
+    #endif
 
     // Save the results
     if(t >= static_cast<Number>(nsave + 1)*dt_save || t == Tf) {

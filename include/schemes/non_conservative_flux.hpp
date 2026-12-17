@@ -328,8 +328,13 @@ namespace samurai {
                                                         const StencilValues<cfg> field)
                                                         {
                                                           // Extract the states
-                                                          const FluxValue<cfg>& qL = field[0];
-                                                          const FluxValue<cfg>& qR = field[1];
+                                                          #ifdef ORDER_2
+                                                            const FluxValue<cfg>& qL = field[1];
+                                                            const FluxValue<cfg>& qR = field[2];
+                                                          #else
+                                                            const FluxValue<cfg>& qL = field[0];
+                                                            const FluxValue<cfg>& qR = field[1];
+                                                          #endif
 
                                                           FluxValue<cfg> F_minus,
                                                                          F_plus;
