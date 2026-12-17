@@ -27,6 +27,8 @@ The two-fluid model is selected through the key `model` of the input file:
 - `all_topology`: all-topology model with interfacial velocity uI = Y1 u1 + Y2 u2, interfacial pressure pI = Y2 p1 + Y1 p2 and interfacial work (pu)I = Y1 p2 u1 + Y2 p1 u2;
 - `bn`: Baer-Nunziato model with interfacial work pI uI. The closure is selected through the key `closure`: `u1p2` (uI = u1, pI = p2), `u2p1` (uI = u2, pI = p1) or `all_topology` (uI = Y1 u1 + Y2 u2, pI = (Y2 T2 p1 + Y1 T1 p2)/(Y1 T1 + Y2 T2)). In all cases the total entropy is conserved.
 
+Both phases follow the stiffened gas equation of state with parameters `gamma_k`, `pi_infty_k`, `q_infty_k`, `c_v_k` and the entropy constant `q_prime_k` (Le Metayer, Massoni, Saurel, International Journal of Thermal Sciences 43 (2004)), so that the specific entropy reads s_k = c_v_k log(v_k^(gamma_k - 1) (e_k - q_infty_k - pi_infty_k v_k)) + q_prime_k.
+
 The simulation is launched passing the input file as first argument, e.g.
 
 ```bash

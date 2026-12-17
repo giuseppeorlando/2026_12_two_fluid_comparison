@@ -102,22 +102,26 @@ int main(int argc, char* argv[]) {
   eos_param.pi_infty_1 = input.value("pi_infty_1", static_cast<Number>(1e2));
   eos_param.q_infty_1  = input.value("q_infty_1", static_cast<Number>(0.0));
   eos_param.c_v_1      = input.value("c_v_1", static_cast<Number>(1.040e3));
+  eos_param.q_prime_1  = input.value("q_prime_1", static_cast<Number>(0.0));
 
   eos_param.gamma_2    = input.value("gamma_2", static_cast<Number>(1.4));
   eos_param.pi_infty_2 = input.value("pi_infty_2", static_cast<Number>(0.0));
   eos_param.q_infty_2  = input.value("q_infty_2", static_cast<Number>(0.0));
   eos_param.c_v_2      = input.value("c_v_2", static_cast<Number>(1.040e3));
+  eos_param.q_prime_2  = input.value("q_prime_2", static_cast<Number>(0.0));
 
   // Allow for parsing from command line
   app.add_option("--gamma_1", eos_param.gamma_1, "gamma_1")->capture_default_str()->group("EOS parameters");
   app.add_option("--pi_infty_1", eos_param.pi_infty_1, "pi_infty_1")->capture_default_str()->group("EOS parameters");
   app.add_option("--q_infty_1", eos_param.q_infty_1, "q_infty_1")->capture_default_str()->group("EOS parameters");
   app.add_option("--c_v_1", eos_param.c_v_1, "c_v_1")->capture_default_str()->group("EOS parameters");
+  app.add_option("--q_prime_1", eos_param.q_prime_1, "q_prime_1")->capture_default_str()->group("EOS parameters");
 
   app.add_option("--gamma_2", eos_param.gamma_2, "gamma_2")->capture_default_str()->group("EOS parameters");
   app.add_option("--pi_infty_2", eos_param.pi_infty_2, "pi_infty_2")->capture_default_str()->group("EOS parameters");
   app.add_option("--q_infty_2", eos_param.q_infty_2, "q_infty_2")->capture_default_str()->group("EOS parameters");
   app.add_option("--c_v_2", eos_param.c_v_2, "c_v_2")->capture_default_str()->group("EOS parameters");
+  app.add_option("--q_prime_2", eos_param.q_prime_2, "q_prime_2")->capture_default_str()->group("EOS parameters");
 
   CLI11_PARSE(app, argc, argv);
 

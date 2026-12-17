@@ -50,10 +50,12 @@ struct EOS_Parameters {
   T pi_infty_1;
   T q_infty_1;
   T c_v_1;
+  T q_prime_1;
 
   // SG-EOS parameters phase 2
   T gamma_2;
   T pi_infty_2;
   T q_infty_2;
   T c_v_2;
+  T q_prime_2;
 };

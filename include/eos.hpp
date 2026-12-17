@@ -91,8 +91,9 @@ public:
   SG_EOS(const T gamma_,
          const T pi_infty_ = 0.0,
          const T q_infty_ = 0.0,
-         const T c_v_ = 1.0);      // Constructor which accepts as arguments
-                                   // the isentropic exponent and the three parameters
+         const T c_v_ = 1.0,
+         const T q_prime_ = 0.0);  // Constructor which accepts as arguments
+                                   // the isentropic exponent and the four parameters
                                    // that characterize the fluid
 
   virtual T pres_value_Rhoe(const T rho, const T e) const override; // Function to compute the pressure
@@ -158,18 +159,21 @@ public:
 
   inline T get_cv() const; // Return the specific heat at constant volume
 
+  inline T get_q_prime() const; // Return the entropy constant
+
 private:
   const T gamma;    // Isentropic exponent
   const T pi_infty; // Pressure at 'infinite'
   const T q_infty;  // Internal energy at 'infinite'
   const T c_v;      // Specific heat at constant volume
+  const T q_prime;  // Entropy constant (Le Metayer, Massoni, Saurel, IJTS 43 (2004))
 };
 
 // Implement the constructor
 //
 template<typename T>
-SG_EOS<T>::SG_EOS(const T gamma_, const T pi_infty_, const T q_infty_, const T c_v_):
-  EOS<T>(), gamma(gamma_), pi_infty(pi_infty_), q_infty(q_infty_), c_v(c_v_) {}
+SG_EOS<T>::SG_EOS(const T gamma_, const T pi_infty_, const T q_infty_, const T c_v_, const T q_prime_):
+  EOS<T>(), gamma(gamma_), pi_infty(pi_infty_), q_infty(q_infty_), c_v(c_v_), q_prime(q_prime_) {}
 
 // Compute the pressure value from the density and the internal energy
 //
@@ -233,7 +237,7 @@ template<typename T>
 T SG_EOS<T>::s_value_Rhoe(const T rho, const T e) const {
   const T v = static_cast<T>(1.0)/rho;
 
-  return c_v*std::log(std::pow(v,gamma - static_cast<T>(1.0))*(e - q_infty - pi_infty*v));
+  return c_v*std::log(std::pow(v,gamma - static_cast<T>(1.0))*(e - q_infty - pi_infty*v)) + q_prime;
 }
 
 // Compute the derivative of the internal energy w.r.t. density (fixed temperature)
@@ -322,4 +326,11 @@ inline T SG_EOS<T>::get_q_infty() const {
 template<typename T>
 inline T SG_EOS<T>::get_cv() const {
   return c_v;
+}
+
+// Return the entropy constant
+//
+template<typename T>
+inline T SG_EOS<T>::get_q_prime() const {
+  return q_prime;
 }

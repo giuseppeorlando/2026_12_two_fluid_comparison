@@ -142,8 +142,8 @@ TwoFluidSolver<dim>::TwoFluidSolver(const xt::xtensor_fixed<double, xt::xshape<d
   box(min_corner, max_corner),
   t0(sim_param.t0), Tf(sim_param.Tf),
   cfl(sim_param.Courant),
-  EOS_phase1(eos_param.gamma_1, eos_param.pi_infty_1, eos_param.q_infty_1, eos_param.c_v_1),
-  EOS_phase2(eos_param.gamma_2, eos_param.pi_infty_2, eos_param.q_infty_2, eos_param.c_v_2),
+  EOS_phase1(eos_param.gamma_1, eos_param.pi_infty_1, eos_param.q_infty_1, eos_param.c_v_1, eos_param.q_prime_1),
+  EOS_phase2(eos_param.gamma_2, eos_param.pi_infty_2, eos_param.q_infty_2, eos_param.c_v_2, eos_param.q_prime_2),
   test_case(std::move(test_case_)),
   path(sim_param.save_dir)
   {
