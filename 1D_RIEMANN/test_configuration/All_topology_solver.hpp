@@ -14,14 +14,14 @@
 #include <filesystem>
 namespace fs = std::filesystem;
 
-/*--- Add header with auxiliary structs ---*/
+// Add header with auxiliary structs
 #include "containers.hpp"
 
-/*--- Include the headers with the numerical fluxes ---*/
+// Include the headers with the numerical fluxes
 #include "schemes/Rusanov_flux.hpp"
 #include "schemes/non_conservative_flux.hpp"
 
-/*--- Define preprocessor to check whether to control data or not ---*/
+// Define preprocessor to check whether to control data or not
 #define VERBOSE
 
 // This is the class for the simulation of the all-topology model
@@ -57,7 +57,7 @@ private:
   std::ofstream output_data,
                 time_data;   // Auxiliary output file to save relevant fields at final time and saving instants
 
-  /*--- Now we declare some relevant variables ---*/
+  // Now we declare some relevant variables
   const samurai::Box<double, dim> box;
 
   samurai::MRMesh<Config> mesh; // Variable to store the mesh
@@ -88,8 +88,8 @@ private:
   Field conserved_variables; // The variable which stores the conserved variables,
                              // namely the variables for which we solve a PDE system
 
-  /*--- Now we declare a bunch of fields which depend from the state, but it is useful
-        to have it for the output ---*/
+  // Now we declare a bunch of fields which depend from the state, but it is useful
+  // to have it for the output
   Field_Scalar rho,
                p,
                rho1,
@@ -113,7 +113,7 @@ private:
              vel,
              delta_vel;
 
-  /*--- Now, it's time to declare some member functions that we will employ ---*/
+  // Now, it's time to declare some member functions that we will employ
   void create_fields(); // Auxiliary routine to initialize the fields to the mesh
 
   void init_variables(const Riemann_Parameters<Number>& Riemann_param); // Routine to initialize the variables

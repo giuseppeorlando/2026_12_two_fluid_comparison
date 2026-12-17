@@ -20,7 +20,7 @@ int main(int argc, char* argv[]) {
   std::ifstream ifs("input.json"); // Read a JSON file
   json input = json::parse(ifs);
 
-  /*--- Set and declare simulation parameters ---*/
+  // Set and declare simulation parameters
   const std::size_t dim = 1; // Spatial dimension
   using Number = All_Topology_Solver<dim>::Number;
   Simulation_Parameters<Number> sim_param;
@@ -44,7 +44,7 @@ int main(int argc, char* argv[]) {
   sim_param.save_dir = input.value("save-dir", "RESULTS");
   sim_param.nfiles   = input.value("nfiles", static_cast<std::size_t>(10));
 
-  /*--- Allow for parsing from command line ---*/
+  // Allow for parsing from command line
   // Physical parameters
   app.add_option("--xL", sim_param.xL, "x Left-end of the domain")->capture_default_str()->group("Physical parameters");
   app.add_option("--xR", sim_param.xR, "x Right-end of the domain")->capture_default_str()->group("Physical parameters");
@@ -64,7 +64,7 @@ int main(int argc, char* argv[]) {
   app.add_option("--save-dir", sim_param.save_dir, "Output directory")->capture_default_str()->group("Output parameters");
   app.add_option("--nfiles", sim_param.nfiles, "Number of output files")->capture_default_str()->group("Output parameters");
 
-  /*--- Set and declare simulation parameters related to EOS ---*/
+  // Set and declare simulation parameters related to EOS
   EOS_Parameters<Number> eos_param;
 
   eos_param.gamma_1    = input.value("gamma_1", static_cast<Number>(3.0));
@@ -77,7 +77,7 @@ int main(int argc, char* argv[]) {
   eos_param.q_infty_2  = input.value("q_infty_2", static_cast<Number>(0.0));
   eos_param.c_v_2      = input.value("c_v_2", static_cast<Number>(1.040e3));
 
-  /*--- Allow for parsing from command line ---*/
+  // Allow for parsing from command line
   app.add_option("--gamma_1", eos_param.gamma_1, "gamma_1")->capture_default_str()->group("EOS parameters");
   app.add_option("--pi_infty_1", eos_param.pi_infty_1, "pi_infty_1")->capture_default_str()->group("EOS parameters");
   app.add_option("--q_infty_1", eos_param.q_infty_1, "q_infty_1")->capture_default_str()->group("EOS parameters");
@@ -88,7 +88,7 @@ int main(int argc, char* argv[]) {
   app.add_option("--q_infty_2", eos_param.q_infty_2, "q_infty_2")->capture_default_str()->group("EOS parameters");
   app.add_option("--c_v_2", eos_param.c_v_2, "c_v_2")->capture_default_str()->group("EOS parameters");
 
-  /*--- Set and declare simulation parameters related to initial condition ---*/
+  // Set and declare simulation parameters related to initial condition
   Riemann_Parameters<Number> Riemann_param;
 
   Riemann_param.xd      = input.value("xd", static_cast<Number>(0.8));
@@ -139,7 +139,7 @@ int main(int argc, char* argv[]) {
   app.add_option("--T2R", Riemann_param.T2R, "Initial temperature phase 2 at right")->capture_default_str()->group("Initial conditions");
   app.add_option("--u2R", Riemann_param.u2R, "Initial horizontal velocity phase 2 at right")->capture_default_str()->group("Initial conditions");
 
-  /*--- Create the instance of the class to perform the simulation ---*/
+  // Create the instance of the class to perform the simulation
   CLI11_PARSE(app, argc, argv);
   if(sim_param.min_level != sim_param.max_level) {
     std::cerr << "min-level different than max-level: "
