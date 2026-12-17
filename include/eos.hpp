@@ -227,7 +227,7 @@ T SG_EOS<T>::c_value_RhoP(const T rho, const T pres) const {
   return std::sqrt(gamma*(pres + pi_infty)/rho);
 }
 
-// Compute the speed of sound from density and pressure
+// Compute the specific entropy from density and internal energy
 //
 template<typename T>
 T SG_EOS<T>::s_value_Rhoe(const T rho, const T e) const {

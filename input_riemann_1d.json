@@ -1,0 +1,27 @@
+{
+ "xL": 0.0,
+ "xR": 1.0,
+
+ "Tf": 0.007,
+
+ "test_case": "riemann_1d",
+ "test_case_param": "include/test_cases/cases/riemann_1d/riemann_1d.json",
+
+ "cfl": 0.9,
+
+ "min-level": 16,
+ "max-level": 16,
+
+ "save-dir": "RESULTS/riemann_1d",
+ "nfiles": 10,
+
+ "gamma_1": 3.0,
+ "pi_infty_1": 1e2,
+ "q_infty_1": 0.0,
+ "c_v_1": 1.040e3,
+
+ "gamma_2": 1.4,
+ "pi_infty_2": 0.0,
+ "q_infty_2": 0.0,
+ "c_v_2": 1.040e6
+}

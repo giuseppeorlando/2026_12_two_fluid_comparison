@@ -1,0 +1,55 @@
+// Copyright 2021 SAMURAI TEAM. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+//
+// Author: Giuseppe Orlando, 2025
+//
+#pragma once
+
+#include <string>
+
+// Declare a struct with the simulation parameters
+//
+template<typename T = double>
+struct Simulation_Parameters {
+  // Physical parameters
+  double xL;
+  double xR;
+  double yL;
+  double yR;
+
+  T t0;
+  T Tf;
+
+  // Numerical parameters
+  T Courant;
+
+  // Mesh parameters
+  std::size_t min_level;
+  std::size_t max_level;
+
+  // Output parameters
+  std::string save_dir;
+  std::size_t nfiles;
+
+  // Test case
+  std::string test_case;       // Name of the test case
+  std::string test_case_param; // Parameter file of the test case
+};
+
+// Declare a struct with EOS parameters
+//
+template<typename T = double>
+struct EOS_Parameters {
+  // SG-EOS parameters phase 1
+  T gamma_1;
+  T pi_infty_1;
+  T q_infty_1;
+  T c_v_1;
+
+  // SG-EOS parameters phase 2
+  T gamma_2;
+  T pi_infty_2;
+  T q_infty_2;
+  T c_v_2;
+};

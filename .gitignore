@@ -7,6 +7,9 @@
 */cmake_install.cmake
 
 */build
+/build/
+
+/two_fluid
 
 .DS_Store
 */.DS_Store

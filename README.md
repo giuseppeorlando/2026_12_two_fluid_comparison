@@ -15,4 +15,27 @@ conda env create -f conda/environment_samurai.yml
 conda activate samurai-0.33
 ```
 
-The test cases are currently being restructured.
+To build the executable, run
+
+```bash
+./configure.sh
+```
+
+The spatial dimension is fixed at compile time in `two_fluid.cpp`.
+
+The simulation is launched passing the input file as first argument, e.g.
+
+```bash
+./two_fluid input_riemann_1d.json
+```
+
+Each value of the input file can be overwritten from the command line (see `./two_fluid --help`).
+
+The test cases are stored in `include/test_cases/cases/`, one folder per test case with its header and its parameter file.
+The test case is selected through the keys `test_case` and `test_case_param` of the input file.
+To add a new test case:
+1. create `include/test_cases/cases/my_case/my_case.hpp` (and `my_case.json`) implementing the interface `TestCase` of `include/test_cases/test_case.hpp`, namely the initialization of the conserved variables and the boundary conditions;
+2. include it and add the corresponding branch in `include/test_cases/test_case_factory.hpp`.
+
+Available test cases:
+- `riemann_1d`: 1D Riemann problem (parameters in `include/test_cases/cases/riemann_1d/riemann_1d.json`).
