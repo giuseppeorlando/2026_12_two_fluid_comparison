@@ -48,6 +48,9 @@ public:
   virtual T s_value_Rhoe(const T rho, const T e) const = 0; // Function to compute the specific entropy
                                                             // from density and internal energy
 
+  virtual T pres_value_Rhos(const T rho, const T s) const = 0; // Function to compute the pressure
+                                                               // from density and specific entropy
+
   virtual T de_drho_T(const T rho, const T temp) const = 0; // Function to compute the derivative
                                                             // of the internal energy
                                                             // w.r.t. density (fixed temperature)
@@ -75,6 +78,14 @@ public:
   virtual T drho_dT_P(const T temp, const T pres) const = 0; // Function to compute the derivative
                                                              // of the density
                                                              // w.r.t. temperature (fixed pressure)
+
+  virtual T dP_ds_rho(const T rho, const T pres) const = 0; // Function to compute the derivative
+                                                            // of the pressure
+                                                            // w.r.t. specific entropy (fixed density)
+
+  virtual T dT_ds_rho(const T rho, const T pres) const = 0; // Function to compute the derivative
+                                                            // of the temperature
+                                                            // w.r.t. specific entropy (fixed density)
 };
 
 
@@ -123,6 +134,9 @@ public:
   virtual T s_value_Rhoe(const T rho, const T e) const override; // Function to compute the specific entropy
                                                                  // from density and internal energy
 
+  virtual T pres_value_Rhos(const T rho, const T s) const override; // Function to compute the pressure
+                                                                    // from density and specific entropy
+
   virtual T de_drho_T(const T rho, const T temp) const override; // Function to compute the derivative
                                                                  // of the internal energy
                                                                  // w.r.t. density (fixed temperature)
@@ -150,6 +164,14 @@ public:
   virtual T drho_dT_P(const T temp, const T pres) const override; // Function to compute the derivative
                                                                   // of the density
                                                                   // w.r.t. temperature (fixed pressure)
+
+  virtual T dP_ds_rho(const T rho, const T pres) const override; // Function to compute the derivative
+                                                                 // of the pressure
+                                                                 // w.r.t. specific entropy (fixed density)
+
+  virtual T dT_ds_rho(const T rho, const T pres) const override; // Function to compute the derivative
+                                                                 // of the temperature
+                                                                 // w.r.t. specific entropy (fixed density)
 
   inline T get_gamma() const; // Return the isentropic exponent
 
@@ -240,6 +262,14 @@ T SG_EOS<T>::s_value_Rhoe(const T rho, const T e) const {
   return c_v*std::log(std::pow(v,gamma - static_cast<T>(1.0))*(e - q_infty - pi_infty*v)) + q_prime;
 }
 
+// Compute the pressure from density and specific entropy
+// (inverse of s = c_v*log(v^gamma*(p + pi_infty)/(gamma - 1)) + q_prime)
+//
+template<typename T>
+T SG_EOS<T>::pres_value_Rhos(const T rho, const T s) const {
+  return (gamma - static_cast<T>(1.0))*std::pow(rho, gamma)*std::exp((s - q_prime)/c_v) - pi_infty;
+}
+
 // Compute the derivative of the internal energy w.r.t. density (fixed temperature)
 //
 template<typename T>
@@ -298,6 +328,22 @@ T SG_EOS<T>::drho_dP_T(const T pres, const T temp) const {
 template<typename T>
 T SG_EOS<T>::drho_dT_P(const T temp, const T pres) const {
   return -(pres + pi_infty)/((gamma - static_cast<T>(1.0))*c_v*temp*temp);
+}
+
+// Compute the derivative of the pressure w.r.t. specific entropy (fixed density)
+//
+template<typename T>
+T SG_EOS<T>::dP_ds_rho(const T rho, const T pres) const {
+  (void) rho;
+
+  return (pres + pi_infty)/c_v;
+}
+
+// Compute the derivative of the temperature w.r.t. specific entropy (fixed density)
+//
+template<typename T>
+T SG_EOS<T>::dT_ds_rho(const T rho, const T pres) const {
+  return T_value_RhoP(rho, pres)/c_v;
 }
 
 // Return the isentropic exponent

@@ -25,7 +25,10 @@ The spatial dimension is fixed at compile time in `two_fluid.cpp`.
 
 The two-fluid model is selected through the key `model` of the input file:
 - `all_topology`: all-topology model with interfacial velocity uI = Y1 u1 + Y2 u2, interfacial pressure pI = Y2 p1 + Y1 p2 and interfacial work (pu)I = Y1 p2 u1 + Y2 p1 u2;
-- `bn`: Baer-Nunziato model with interfacial work pI uI. The closure is selected through the key `closure`: `u1p2` (uI = u1, pI = p2), `u2p1` (uI = u2, pI = p1) or `all_topology` (uI = Y1 u1 + Y2 u2, pI = (Y2 T2 p1 + Y1 T1 p2)/(Y1 T1 + Y2 T2)). In all cases the total entropy is conserved.
+- `bn`: Baer-Nunziato model with interfacial work pI uI. The closure is selected through the key `closure`: `u1p2` (uI = u1, pI = p2), `u2p1` (uI = u2, pI = p1) or `all_topology` (uI = Y1 u1 + Y2 u2, pI = (Y2 T2 p1 + Y1 T1 p2)/(Y1 T1 + Y2 T2)). In all cases the total entropy is conserved;
+- `htc`: hyperbolic thermodynamically compatible (HTC) model in conservative form (Thomann and Dumbser, J. Sci. Comput. 97 (2023), without thermal impulses), only in 1D and at first order. The state is (alpha1, alpha1 rho1, rho V, alpha1 rho1 s1, alpha2 rho2, w, alpha2 rho2 s2), with V the mixture velocity and w = u1 - u2. The scheme is the one of the same paper: central flux, centred discretization of V dalpha1/dx, Rusanov viscosity and entropy productions which give back the dissipated energy. The Abgrall correction, which makes the scheme conserve the total energy at the semi-discrete level, is switched off with `"abgrall_correction": false`.
+
+For `htc` the results depend on the entropy constants `q_prime_k`, and the fastest wave speed is not bounded by |u_k| + c_k: the Rusanov viscosity and the time step employ |V| + |w| + the fast speed of the linearized system at w = 0.
 
 Both phases follow the stiffened gas equation of state with parameters `gamma_k`, `pi_infty_k`, `q_infty_k`, `c_v_k` and the entropy constant `q_prime_k` (Le Metayer, Massoni, Saurel, International Journal of Thermal Sciences 43 (2004)), so that the specific entropy reads s_k = c_v_k log(v_k^(gamma_k - 1) (e_k - q_infty_k - pi_infty_k v_k)) + q_prime_k.
 

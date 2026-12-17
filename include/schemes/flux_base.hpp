@@ -23,8 +23,11 @@ namespace samurai {
    * AllTopology -> uI = Y1 u1 + Y2 u2, pI = Y2 p1 + Y1 p2, interface work (pu)I = Y1 p2 u1 + Y2 p1 u2
    *                (Haegeman et al., Proc. R. Soc. A 2026)
    * BN          -> Baer-Nunziato model, with interface work pI*uI and closure given by BNClosure
+   * HTC         -> HTC model in conservative form (Thomann and Dumbser, J. Sci. Comput. 2023, no thermal impulses),
+   *                with state (alpha1, alpha1 rho1, rho V, alpha1 rho1 s1, alpha2 rho2, w, alpha2 rho2 s2)
+   *                and the scheme of the same paper, with or without the Abgrall correction (1D only)
    */
-  enum class TwoFluidModel {AllTopology, BN};
+  enum class TwoFluidModel {AllTopology, BN, HTC};
 
   /**
    * Closure of the Baer-Nunziato model, uI = beta u1 + (1 - beta) u2, pI = chi p1 + (1 - chi) p2,
@@ -34,6 +37,42 @@ namespace samurai {
    * AllTopology -> beta = Y1 (uI = Y1 u1 + Y2 u2, pI depending on the temperatures)
    */
   enum class BNClosure {U1P2, U2P1, AllTopology};
+
+  /**
+   * Fast wave speed (relative to V) of the HTC model at w = 0: square root of the largest eigenvalue of the 2x2 matrix
+   * [[Y1 c1^2 + Y2 c2^2, sqrt(Y1 Y2) (X1 - X2)], [sqrt(Y1 Y2) (X1 - X2), Y2 ch1^2 + Y1 ch2^2]],
+   * with X_k = c_k^2 - P_k s_k/rho_k, ch_k^2 = c_k^2 - 2 P_k s_k/rho_k + S_k s_k^2, P_k = dp_k/ds_k, S_k = dT_k/ds_k
+   * (see NOTES/two_fluid_models.tex, Section 'Hyperbolicity of the HTC model in BN form').
+   * It depends on the entropy constants and it can be much larger than the speeds of sound.
+   */
+  template<typename Number>
+  Number HTC_fast_speed(const EOS<Number>& EOS_phase1, const EOS<Number>& EOS_phase2, const Number Y1,
+                        const Number rho1, const Number p1, const Number s1,
+                        const Number rho2, const Number p2, const Number s2) {
+    const auto Y2 = static_cast<Number>(1.0) - Y1;
+
+    // Phase 1
+    const auto c1_sq = EOS_phase1.c_value_RhoP(rho1, p1)*EOS_phase1.c_value_RhoP(rho1, p1);
+    const auto P1    = EOS_phase1.dP_ds_rho(rho1, p1);
+    const auto S1    = EOS_phase1.dT_ds_rho(rho1, p1);
+    const auto X1    = c1_sq - P1*s1/rho1;                                         // dp1/drho1 at fixed rho1 s1
+    const auto ch1   = c1_sq - static_cast<Number>(2.0)*P1*s1/rho1 + S1*s1*s1; // rho1 dmu1/drho1 at fixed rho1 s1
+
+    // Phase 2
+    const auto c2_sq = EOS_phase2.c_value_RhoP(rho2, p2)*EOS_phase2.c_value_RhoP(rho2, p2);
+    const auto P2    = EOS_phase2.dP_ds_rho(rho2, p2);
+    const auto S2    = EOS_phase2.dT_ds_rho(rho2, p2);
+    const auto X2    = c2_sq - P2*s2/rho2;                                         // dp2/drho2 at fixed rho2 s2
+    const auto ch2   = c2_sq - static_cast<Number>(2.0)*P2*s2/rho2 + S2*s2*s2; // rho2 dmu2/drho2 at fixed rho2 s2
+
+    // Largest eigenvalue of the 2x2 symmetric matrix
+    const auto A11 = Y1*c1_sq + Y2*c2_sq;
+    const auto A22 = Y2*ch1 + Y1*ch2;
+    const auto A12 = X1 - X2; // without the factor sqrt(Y1 Y2)
+
+    return std::sqrt(static_cast<Number>(0.5)*(A11 + A22) +
+                     std::sqrt(static_cast<Number>(0.25)*(A11 - A22)*(A11 - A22) + Y1*Y2*A12*A12));
+  }
 
   /**
    * Generic class to compute the flux between a left and right state
@@ -51,8 +90,10 @@ namespace samurai {
     using Number = typename Field::value_type; // Shortcut for the arithmetic type
 
     Flux(const EOS<Number>& EOS_phase1_,
-         const EOS<Number>& EOS_phase2_); // Constructor which accepts in input
-                                          // the equations of state of the two phases
+         const EOS<Number>& EOS_phase2_,
+         const TwoFluidModel model_ = TwoFluidModel::AllTopology); // Constructor which accepts in input
+                                                                    // the equations of state of the two phases
+                                                                    // and the two-fluid model
 
     virtual ~Flux() {} // Virtual destructor (because pure virtual class)
 
@@ -67,6 +108,8 @@ namespace samurai {
     const EOS<Number>& EOS_phase1; // Pass it by reference because pure virtual (not so nice, maybe moving to pointers)
     const EOS<Number>& EOS_phase2; // Pass it by reference because pure virtual (not so nice, maybe moving to pointers)
 
+    const TwoFluidModel model; // Two-fluid model
+
     FluxValue<cfg> evaluate_continuous_flux(const FluxValue<cfg>& q,
                                             const std::size_t curr_d); // Evaluate the 'continuous' flux for the state q
                                                                        // along direction curr_d
@@ -79,8 +122,9 @@ namespace samurai {
   //
   template<class Field>
   Flux<Field>::Flux(const EOS<Number>& EOS_phase1_,
-                    const EOS<Number>& EOS_phase2_):
-    EOS_phase1(EOS_phase1_), EOS_phase2(EOS_phase2_) {}
+                    const EOS<Number>& EOS_phase2_,
+                    const TwoFluidModel model_):
+    EOS_phase1(EOS_phase1_), EOS_phase2(EOS_phase2_), model(model_) {}
 
   // Set the name of the numerical flux
   //

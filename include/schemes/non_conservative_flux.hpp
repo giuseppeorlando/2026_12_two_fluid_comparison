@@ -31,8 +31,7 @@ namespace samurai {
     // Compute the flux over all the faces and directions
 
   private:
-    const TwoFluidModel model;      // Two-fluid model
-    const BNClosure     BN_closure; // Closure of the Baer-Nunziato model
+    const BNClosure BN_closure; // Closure of the Baer-Nunziato model
 
     void compute_interface_quantities(const Number Y1,
                                       const Number rho1, const Number vel1, const Number p1,
@@ -54,7 +53,7 @@ namespace samurai {
                                                   const EOS<Number>& EOS_phase2_,
                                                   const TwoFluidModel model_,
                                                   const BNClosure BN_closure_):
-    Flux<Field>(EOS_phase1_, EOS_phase2_), model(model_), BN_closure(BN_closure_) {}
+    Flux<Field>(EOS_phase1_, EOS_phase2_, model_), BN_closure(BN_closure_) {}
 
   // Interface velocity, interface pressure and interface work of a state
   //
@@ -65,7 +64,7 @@ namespace samurai {
                                                                 Number& velI, Number& pI, Number& workI) const {
     const auto Y2 = static_cast<Number>(1.0) - Y1;
 
-    if(model == TwoFluidModel::AllTopology) {
+    if(this->model == TwoFluidModel::AllTopology) {
       velI  = Y1*vel1 + Y2*vel2;       // Interface velocity
       pI    = Y2*p1 + Y1*p2;           // Interface pressure
       workI = Y1*p2*vel1 + Y2*p1*vel2; // Interface work (different from pI*velI)

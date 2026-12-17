@@ -22,6 +22,7 @@ namespace fs = std::filesystem;
 // Include the headers with the numerical fluxes
 #include "schemes/Rusanov_flux.hpp"
 #include "schemes/non_conservative_flux.hpp"
+#include "schemes/HTC_flux.hpp"
 
 // Include the test cases
 #include "test_case_factory.hpp"
@@ -73,6 +74,10 @@ private:
   const SG_EOS<Number> EOS_phase2; // Equation of state of phase 2
 
   std::unique_ptr<TestCase<Field>> test_case; // Test case (initial and boundary conditions)
+
+  samurai::TwoFluidModel model; // Two-fluid model (for HTC the slots of the energies store the entropies
+                                // and the slots of the momenta store rho V and w)
+  bool entropy_in_slots;        // The slots of the energies store the entropies (HTC)
 
   std::unique_ptr<samurai::Flux<Field>> numerical_flux_cons; // function to compute the numerical flux
                                                              // for the conservative part
@@ -149,6 +154,43 @@ TwoFluidSolver<dim>::TwoFluidSolver(const xt::xtensor_fixed<double, xt::xshape<d
   {
     print("Initializing variables\n");
 
+    // Select the two-fluid model
+    auto BN_closure = samurai::BNClosure::U1P2;
+    if(sim_param.model == "all_topology") {
+      model = samurai::TwoFluidModel::AllTopology;
+      print("Model: all_topology\n");
+    }
+    else if(sim_param.model == "bn") {
+      model = samurai::TwoFluidModel::BN;
+      if(sim_param.closure == "u1p2") {
+        BN_closure = samurai::BNClosure::U1P2;
+      }
+      else if(sim_param.closure == "u2p1") {
+        BN_closure = samurai::BNClosure::U2P1;
+      }
+      else if(sim_param.closure == "all_topology") {
+        BN_closure = samurai::BNClosure::AllTopology;
+      }
+      else {
+        throw std::invalid_argument("Unknown closure '" + sim_param.closure + "' "
+                                    "(admitted values: u1p2, u2p1, all_topology)");
+      }
+      print("Model: bn with closure " + sim_param.closure + "\n");
+    }
+    else if(sim_param.model == "htc") {
+      if(dim != 1) {
+        throw std::invalid_argument("The model htc is implemented only in 1D (the curl terms are missing)");
+      }
+      model = samurai::TwoFluidModel::HTC;
+      print("Model: htc " + std::string(sim_param.abgrall_correction ? "with" : "without") + " Abgrall correction\n");
+    }
+    else {
+      throw std::invalid_argument("Unknown model '" + sim_param.model + "' "
+                                  "(admitted values: all_topology, bn, htc)");
+    }
+
+    entropy_in_slots = (model == samurai::TwoFluidModel::HTC);
+
     // Create empty mesh
     auto config = Config().min_level(sim_param.min_level).max_level(sim_param.max_level).
                            max_stencil_size(samurai::flux_stencil_size).periodic(false);
@@ -181,44 +223,24 @@ TwoFluidSolver<dim>::TwoFluidSolver(const xt::xtensor_fixed<double, xt::xshape<d
     delta_pres.resize();
     delta_temp.resize();
     delta_vel.resize();
+    test_case->set_model(model);
     test_case->init_variables(conserved_variables, EOS_phase1, EOS_phase2);
     update_auxiliary_fields();
 
     // Apply boundary conditions
     test_case->apply_bcs(conserved_variables, EOS_phase1, EOS_phase2);
 
-    // Select the two-fluid model
-    samurai::TwoFluidModel model;
-    auto BN_closure = samurai::BNClosure::U1P2;
-    if(sim_param.model == "all_topology") {
-      model = samurai::TwoFluidModel::AllTopology;
-      print("Model: all_topology\n");
-    }
-    else if(sim_param.model == "bn") {
-      model = samurai::TwoFluidModel::BN;
-      if(sim_param.closure == "u1p2") {
-        BN_closure = samurai::BNClosure::U1P2;
-      }
-      else if(sim_param.closure == "u2p1") {
-        BN_closure = samurai::BNClosure::U2P1;
-      }
-      else if(sim_param.closure == "all_topology") {
-        BN_closure = samurai::BNClosure::AllTopology;
-      }
-      else {
-        throw std::invalid_argument("Unknown closure '" + sim_param.closure + "' "
-                                    "(admitted values: u1p2, u2p1, all_topology)");
-      }
-      print("Model: bn with closure " + sim_param.closure + "\n");
+    // Initialize the numerical fluxes
+    if(model == samurai::TwoFluidModel::HTC) {
+      // The scheme of Thomann and Dumbser includes all the terms (the non-conservative flux below is not used)
+      numerical_flux_cons = std::make_unique<samurai::HTCFlux<Field>>(EOS_phase1, EOS_phase2,
+                                                                      sim_param.abgrall_correction);
+      numerical_flux_cons->set_flux_name("HTC");
     }
     else {
-      throw std::invalid_argument("Unknown model '" + sim_param.model + "' "
-                                  "(admitted values: all_topology, bn)");
+      numerical_flux_cons = std::make_unique<samurai::RusanovFlux<Field>>(EOS_phase1, EOS_phase2);
+      numerical_flux_cons->set_flux_name("Rusanov");
     }
-
-    // Initialize the numerical fluxes
-    numerical_flux_cons = std::make_unique<samurai::RusanovFlux<Field>>(EOS_phase1, EOS_phase2);
-    numerical_flux_cons->set_flux_name("Rusanov");
 
     numerical_flux_non_cons = std::make_unique<samurai::NonConservativeFlux<Field>>(EOS_phase1, EOS_phase2,
                                                                                     model, BN_closure);
@@ -315,7 +337,10 @@ TwoFluidSolver<dim>::get_max_lambda() const {
                                               // TODO: Add treatment for vanishing volume fraction
                                 e1_loc -= static_cast<Number>(0.5)*(vel1_loc[d]*vel1_loc[d]);
                               }
-                              const auto p1_loc = EOS_phase1.pres_value_Rhoe(rho1_loc, e1_loc);
+                              const auto p1_loc = (entropy_in_slots) ?
+                                                  EOS_phase1.pres_value_Rhos(rho1_loc, m1E1_loc*inv_m1_loc) :
+                                                  EOS_phase1.pres_value_Rhoe(rho1_loc, e1_loc);
+                                                  // for HTC the slot stores alpha1 rho1 s1
                               const auto c1_loc = EOS_phase1.c_value_RhoP(rho1_loc, p1_loc);
 
                               // Compute the fluid velocity and the speed of sound of phase 2
@@ -331,12 +356,34 @@ TwoFluidSolver<dim>::get_max_lambda() const {
                                               // TODO: Add treatment for vanishing volume fraction
                                 e2_loc -= static_cast<Number>(0.5)*(vel2_loc[d]*vel2_loc[d]);
                               }
-                              const auto p2_loc = EOS_phase2.pres_value_Rhoe(rho2_loc, e2_loc);
+                              const auto p2_loc = (entropy_in_slots) ?
+                                                  EOS_phase2.pres_value_Rhos(rho2_loc, m2E2_loc*inv_m2_loc) :
+                                                  EOS_phase2.pres_value_Rhoe(rho2_loc, e2_loc);
+                                                  // for HTC the slot stores alpha2 rho2 s2
                               const auto c2_loc = EOS_phase2.c_value_RhoP(rho2_loc, p2_loc);
+
+                              // For HTC the slots of the momenta store rho V and w (1D)
+                              const auto Y1_loc = m1_loc/(m1_loc + m2_loc);
+                              if(model == samurai::TwoFluidModel::HTC) {
+                                const auto V_loc = local_conserved_variables(Indices::RHO_V_INDEX)/(m1_loc + m2_loc);
+                                const auto w_loc = local_conserved_variables(Indices::W_INDEX);
+                                vel1_loc[0]      = V_loc + (static_cast<Number>(1.0) - Y1_loc)*w_loc;
+                                vel2_loc[0]      = V_loc - Y1_loc*w_loc;
+                              }
 
                               for(std::size_t d = 0; d < dim; ++d) {
                                 local_res = std::max(std::max(std::abs(vel1_loc[d]) + c1_loc,
                                                               std::abs(vel2_loc[d]) + c2_loc),
+                                                     local_res);
+                              }
+
+                              // The fast wave of the HTC model is not bounded by |u_k| + c_k (1D)
+                              if(entropy_in_slots) {
+                                const auto V_loc = Y1_loc*vel1_loc[0] + (static_cast<Number>(1.0) - Y1_loc)*vel2_loc[0];
+                                local_res = std::max(std::abs(V_loc) + std::abs(vel1_loc[0] - vel2_loc[0])
+                                                     + samurai::HTC_fast_speed(EOS_phase1, EOS_phase2, Y1_loc,
+                                                                               rho1_loc, p1_loc, m1E1_loc*inv_m1_loc,
+                                                                               rho2_loc, p2_loc, m2E2_loc*inv_m2_loc),
                                                      local_res);
                               }
                             }
@@ -431,7 +478,10 @@ void TwoFluidSolver<dim>::update_auxiliary_fields() {
                                                 // TODO: Add treatment for vanishing volume fraction
                                 e1_loc -= static_cast<Number>(0.5)*(vel1[cell][d]*vel1[cell][d]);
                               }
-                              const auto p1_loc = EOS_phase1.pres_value_Rhoe(rho1_loc, e1_loc);
+                              const auto p1_loc = (entropy_in_slots) ?
+                                                  EOS_phase1.pres_value_Rhos(rho1_loc, m1E1_loc*inv_m1_loc) :
+                                                  EOS_phase1.pres_value_Rhoe(rho1_loc, e1_loc);
+                                                  // for HTC the slot stores alpha1 rho1 s1
                               p1[cell]          = p1_loc;
                               c1[cell]          = EOS_phase1.c_value_RhoP(rho1_loc, p1_loc);
                               const auto T1_loc = EOS_phase1.T_value_RhoP(rho1_loc, p1_loc);
@@ -450,7 +500,10 @@ void TwoFluidSolver<dim>::update_auxiliary_fields() {
                                                 // TODO: Add treatment for vanishing volume fraction
                                 e2_loc -= static_cast<Number>(0.5)*(vel2[cell][d]*vel2[cell][d]);
                               }
-                              const auto p2_loc = EOS_phase2.pres_value_Rhoe(rho2_loc, e2_loc);
+                              const auto p2_loc = (entropy_in_slots) ?
+                                                  EOS_phase2.pres_value_Rhos(rho2_loc, m2E2_loc*inv_m2_loc) :
+                                                  EOS_phase2.pres_value_Rhoe(rho2_loc, e2_loc);
+                                                  // for HTC the slot stores alpha2 rho2 s2
                               p2[cell]          = p2_loc;
                               c2[cell]          = EOS_phase2.c_value_RhoP(rho2_loc, p2_loc);
                               const auto T2_loc = EOS_phase2.T_value_RhoP(rho2_loc, p2_loc);
@@ -463,6 +516,14 @@ void TwoFluidSolver<dim>::update_auxiliary_fields() {
                               Y1[cell]          = Y1_loc;
                               const auto Y2_loc = static_cast<Number>(1.0) - Y1_loc;
                               Y2[cell]          = Y2_loc;
+
+                              // For HTC the slots of the momenta store rho V and w (1D)
+                              if(model == samurai::TwoFluidModel::HTC) {
+                                const auto V_loc = local_conserved_variables(Indices::RHO_V_INDEX)*inv_rho_loc;
+                                const auto w_loc = local_conserved_variables(Indices::W_INDEX);
+                                vel1[cell][0]    = V_loc + Y2_loc*w_loc;
+                                vel2[cell][0]    = V_loc - Y1_loc*w_loc;
+                              }
 
                               for(std::size_t d = 0; d < dim; ++d) {
                                 vel[cell][d] = Y1_loc*vel1[cell][d]
@@ -480,8 +541,14 @@ void TwoFluidSolver<dim>::update_auxiliary_fields() {
                               }
 
                               // Compute entropies
-                              s1[cell] = EOS_phase1.s_value_Rhoe(rho1_loc, e1_loc);
-                              s2[cell] = EOS_phase2.s_value_Rhoe(rho2_loc, e2_loc);
+                              if(entropy_in_slots) {
+                                s1[cell] = m1E1_loc*inv_m1_loc;
+                                s2[cell] = m2E2_loc*inv_m2_loc;
+                              }
+                              else {
+                                s1[cell] = EOS_phase1.s_value_Rhoe(rho1_loc, e1_loc);
+                                s2[cell] = EOS_phase2.s_value_Rhoe(rho2_loc, e2_loc);
+                              }
                             }
                         );
 }
@@ -526,9 +593,15 @@ void TwoFluidSolver<dim>::run(const std::size_t nfiles) {
   auto hyperbolic_step = [&]()
                          {
                            try {
-                             conserved_variables_np1 = conserved_variables
-                                                     - dt*Rusanov_flux(conserved_variables)
-                                                     - dt*NonConservative_flux(conserved_variables);
+                             if(model == samurai::TwoFluidModel::HTC) {
+                               conserved_variables_np1 = conserved_variables
+                                                       - dt*Rusanov_flux(conserved_variables); // HTC flux
+                             }
+                             else {
+                               conserved_variables_np1 = conserved_variables
+                                                       - dt*Rusanov_flux(conserved_variables)
+                                                       - dt*NonConservative_flux(conserved_variables);
+                             }
                            }
                            catch(const std::exception& e) {
                              std::cerr << e.what() << std::endl;
