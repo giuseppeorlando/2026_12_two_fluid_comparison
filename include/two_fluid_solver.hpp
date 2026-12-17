@@ -273,6 +273,21 @@ TwoFluidSolver<dim>::TwoFluidSolver(const xt::xtensor_fixed<double, xt::xshape<d
                                                                                     model, BN_closure,
                                                                                     sim_param.force_f);
     numerical_flux_non_cons->set_flux_name("Non Conservative");
+
+    // Set the variables employed for the reconstruction
+    #ifdef ORDER_2
+      if(sim_param.reconstruction == "density") {
+        numerical_flux_cons->set_reconstruction_variables(samurai::ReconstructionVariables::Density);
+      }
+      else if(sim_param.reconstruction == "entropy") {
+        numerical_flux_cons->set_reconstruction_variables(samurai::ReconstructionVariables::Entropy);
+      }
+      else {
+        throw std::invalid_argument("Unknown reconstruction variables '" + sim_param.reconstruction + "' "
+                                    "(admitted values: density, entropy)");
+      }
+      print("Reconstruction in " + sim_param.reconstruction + "\n");
+    #endif
   }
 
 // Auxiliary routine to create the fields

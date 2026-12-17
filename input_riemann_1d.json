@@ -14,6 +14,7 @@
  "abgrall_correction": true,  // only htc, all_topology_htc: true, false
 
  "cfl": 0.9,
+ "reconstruction": "density",
 
  "min-level": 16,
  "max-level": 16,

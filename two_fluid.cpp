@@ -55,7 +55,8 @@ int main(int argc, char* argv[]) {
   sim_param.abgrall_correction = input.value("abgrall_correction", true);
 
   // Numerical parameters
-  sim_param.Courant = input.value("cfl", static_cast<Number>(0.2));
+  sim_param.Courant        = input.value("cfl", static_cast<Number>(0.2));
+  sim_param.reconstruction = input.value("reconstruction", "density");
 
   // Mesh parameters
   sim_param.min_level = input.value("min-level", static_cast<std::size_t>(10));
@@ -97,6 +98,9 @@ int main(int argc, char* argv[]) {
 
   // Numerical parameters
   app.add_option("--cfl", sim_param.Courant, "The Courant number")->capture_default_str()->group("Numerical parameters");
+  app.add_option("--reconstruction", sim_param.reconstruction,
+                 "Variables for the reconstruction (density or entropy, only with ORDER_2)")
+                 ->capture_default_str()->group("Numerical parameters");
 
   // Output parameters
   app.add_option("--save-dir", sim_param.save_dir, "Output directory")->capture_default_str()->group("Output parameters");
