@@ -11,7 +11,7 @@
 #include "flux_base.hpp"
 
 // Default boundary condition: the value computed by the user-provided functor (or the constant values)
-// is imposed in all the ghost cells needed by the numerical flux.
+// is imposed in all the ghost cells needed by the numerical flux (one at first order, two with ORDER_2).
 // Shared by all test cases
 //
 template<class Field>
