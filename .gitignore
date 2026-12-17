@@ -12,9 +12,6 @@
 */.DS_Store
 */*/.DS_Store
 
-/.quarto/
-_site/
-**/*.quarto_ipynb
 .ipynb_checkpoints/
 */.ipynb_checkpoints/
 */__pycache__/

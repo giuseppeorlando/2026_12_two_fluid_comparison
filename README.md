@@ -8,7 +8,7 @@ In order to build the executable, please first install ```samurai``` following t
 conda install nlohmann_json
 ```
 
-To reproduce the figures and videos shown on the website, a ```paraview``` installation is required as well as ```ffmpeg``` library
+To reproduce the figures and videos, a ```paraview``` installation is required as well as ```ffmpeg``` library
 
 ```bash
 conda install ffmpeg
@@ -48,7 +48,3 @@ Please, notice that ```paraview``` has to be in your ```PATH``` so as to avoid t
 
 In order to further facilitate the experiences for the visualization for 1D problems, one can execute the jupyter notebook ```post_process_1D_Riemann
 .ipnyb``` where the routine ```plot_1D_Riemann_results``` provides visualization tools. It is sufficient to pass in input the base filename of the output, the file with the time saving (both given by the code), and the name of the fields for which post-processing is desired (up to 2 simultaneously)
-
-For the reference Riemann problems already available in the repository, one can play around with data at
-
-https://hpc-maths.github.io/2025_09_two_fluid_all_topology/
