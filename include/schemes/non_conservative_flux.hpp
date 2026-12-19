@@ -27,7 +27,8 @@ namespace samurai {
                         const bool force_f_ = true); // Constructor which accepts in input
                                                      // the equations of state of the two phases,
                                                      // the model, the closure (used only for BN)
-                                                     // and whether to include the force f (used only for HTC_BN)
+                                                     // and whether to include the force f
+                                                     // (used only for HTC_BN and HTC_BN_Energy)
 
     virtual decltype(make_flux_based_scheme(std::declval<FluxDefinition<cfg>>())) make_flux() override;
     // Compute the flux over all the faces and directions
@@ -69,7 +70,8 @@ namespace samurai {
     const auto Y2 = static_cast<Number>(1.0) - Y1;
 
     if(this->model == TwoFluidModel::AllTopology ||
-       this->model == TwoFluidModel::HTC_BN) {
+       this->model == TwoFluidModel::HTC_BN ||
+       this->model == TwoFluidModel::HTC_BN_Energy) {
       velI  = Y1*vel1 + Y2*vel2;       // Interface velocity
       pI    = Y2*p1 + Y1*p2;           // Interface pressure
       workI = Y1*p2*vel1 + Y2*p1*vel2; // Interface work (different from pI*velI, not used for HTC_BN)
@@ -248,6 +250,47 @@ namespace samurai {
         F_plus(Indices::ALPHA1_RHO1_U1_INDEX + curr_d)  -= rhoY1Y2_R*(s1_R*T1_face - s2_R*T2_face);
       }
     }
+    else if(this->model == TwoFluidModel::HTC_BN_Energy) {
+      // Phase total energies of the HTC-BN model:
+      // source (pu)I d_x(alpha1) + u1 f + T1 d_x(rho Y1 Y2 w s1) for phase 1,
+      // source -(pu)I d_x(alpha1) - u2 f - T2 d_x(rho Y1 Y2 w s2) for phase 2.
+      // As for the other non-conservative products, the coefficients are taken from the state
+      // and the differentiated quantities are averaged at the face
+      const auto rhoY1Y2_L = m1_L*m2_L/(m1_L + m2_L);
+      const auto s1_L      = this->EOS_phase1.s_value_Rhoe(rho1_L, e1_L);
+      const auto s2_L      = this->EOS_phase2.s_value_Rhoe(rho2_L, e2_L);
+      const auto T1_L      = this->EOS_phase1.T_value_RhoP(rho1_L, p1_L);
+      const auto T2_L      = this->EOS_phase2.T_value_RhoP(rho2_L, p2_L);
+      const auto hs1_L     = rhoY1Y2_L*(vel1_L - vel2_L)*s1_L; // rho Y1 Y2 w s1
+      const auto hs2_L     = rhoY1Y2_L*(vel1_L - vel2_L)*s2_L; // rho Y1 Y2 w s2
+
+      const auto rhoY1Y2_R = m1_R*m2_R/(m1_R + m2_R);
+      const auto s1_R      = this->EOS_phase1.s_value_Rhoe(rho1_R, e1_R);
+      const auto s2_R      = this->EOS_phase2.s_value_Rhoe(rho2_R, e2_R);
+      const auto T1_R      = this->EOS_phase1.T_value_RhoP(rho1_R, p1_R);
+      const auto T2_R      = this->EOS_phase2.T_value_RhoP(rho2_R, p2_R);
+      const auto hs1_R     = rhoY1Y2_R*(vel1_R - vel2_R)*s1_R; // rho Y1 Y2 w s1
+      const auto hs2_R     = rhoY1Y2_R*(vel1_R - vel2_R)*s2_R; // rho Y1 Y2 w s2
+
+      const auto alpha1_face = static_cast<Number>(0.5)*(alpha1_L + alpha1_R);
+      const auto T1_face     = static_cast<Number>(0.5)*(T1_L + T1_R);
+      const auto T2_face     = static_cast<Number>(0.5)*(T2_L + T2_R);
+      const auto hs1_face    = static_cast<Number>(0.5)*(hs1_L + hs1_R);
+      const auto hs2_face    = static_cast<Number>(0.5)*(hs2_L + hs2_R);
+
+      // Force f = rho Y1 Y2 (s1 grad(T1) - s2 grad(T2)) (zero if switched off)
+      const auto f_L = force_f ? rhoY1Y2_L*(s1_L*T1_face - s2_L*T2_face) : static_cast<Number>(0.0);
+      const auto f_R = force_f ? rhoY1Y2_R*(s1_R*T1_face - s2_R*T2_face) : static_cast<Number>(0.0);
+
+      F_minus(Indices::ALPHA1_RHO1_U1_INDEX + curr_d) -= f_L;
+      F_plus(Indices::ALPHA1_RHO1_U1_INDEX + curr_d)  -= f_R;
+
+      F_minus(Indices::ALPHA1_RHO1_E1_INDEX) = -(workI_L*alpha1_face + vel1_L*f_L + T1_L*hs1_face);
+      F_plus(Indices::ALPHA1_RHO1_E1_INDEX)  = -(workI_R*alpha1_face + vel1_R*f_R + T1_R*hs1_face);
+
+      F_minus(Indices::ALPHA2_RHO2_E2_INDEX) = workI_L*alpha1_face + vel2_L*f_L + T2_L*hs2_face;
+      F_plus(Indices::ALPHA2_RHO2_E2_INDEX)  = workI_R*alpha1_face + vel2_R*f_R + T2_R*hs2_face;
+    }
     else {
       F_minus(Indices::ALPHA1_RHO1_E1_INDEX) = -workI_L*
                                                 (static_cast<Number>(0.5)*
@@ -260,8 +303,10 @@ namespace samurai {
     F_minus(Indices::ALPHA2_RHO2_U2_INDEX + curr_d) = -F_minus(Indices::ALPHA1_RHO1_U1_INDEX + curr_d);
     F_plus(Indices::ALPHA2_RHO2_U2_INDEX + curr_d)  = -F_plus(Indices::ALPHA1_RHO1_U1_INDEX + curr_d);
 
-    F_minus(Indices::ALPHA2_RHO2_E2_INDEX) = -F_minus(Indices::ALPHA1_RHO1_E1_INDEX);
-    F_plus(Indices::ALPHA2_RHO2_E2_INDEX)  = -F_plus(Indices::ALPHA1_RHO1_E1_INDEX);
+    if(this->model != TwoFluidModel::HTC_BN_Energy) {
+      F_minus(Indices::ALPHA2_RHO2_E2_INDEX) = -F_minus(Indices::ALPHA1_RHO1_E1_INDEX);
+      F_plus(Indices::ALPHA2_RHO2_E2_INDEX)  = -F_plus(Indices::ALPHA1_RHO1_E1_INDEX);
+    }
   }
 
   // Implement the contribution of the discrete flux for all the dimensions.

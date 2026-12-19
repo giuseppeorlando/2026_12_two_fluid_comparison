@@ -78,6 +78,7 @@ private:
   samurai::TwoFluidModel model; // Two-fluid model (for HTC_BN and HTC the slots of the energies store the entropies,
                                 // for HTC the slots of the momenta store rho V and w)
   bool entropy_in_slots;        // The slots of the energies store the entropies (HTC_BN and HTC)
+  bool htc_fast_wave;           // The fast wave of the HTC models enters the time step (HTC_BN, HTC_BN_Energy and HTC)
 
   std::unique_ptr<samurai::Flux<Field>> numerical_flux_cons; // function to compute the numerical flux
                                                              // for the conservative part
@@ -181,8 +182,9 @@ TwoFluidSolver<dim>::TwoFluidSolver(const xt::xtensor_fixed<double, xt::xshape<d
       if(dim != 1) {
         throw std::invalid_argument("The model htc_bn is implemented only in 1D (the lift forces are missing)");
       }
-      model = samurai::TwoFluidModel::HTC_BN;
-      print("Model: htc_bn " + std::string(sim_param.force_f ? "with" : "without") + " force f\n");
+      model = sim_param.phase_energies ? samurai::TwoFluidModel::HTC_BN_Energy : samurai::TwoFluidModel::HTC_BN;
+      print("Model: htc_bn " + std::string(sim_param.force_f ? "with" : "without") + " force f, " +
+            std::string(sim_param.phase_energies ? "phase energies" : "phase entropies") + "\n");
     }
     else if(sim_param.model == "htc") {
       if(dim != 1) {
@@ -197,6 +199,7 @@ TwoFluidSolver<dim>::TwoFluidSolver(const xt::xtensor_fixed<double, xt::xshape<d
     }
 
     entropy_in_slots = (model == samurai::TwoFluidModel::HTC_BN || model == samurai::TwoFluidModel::HTC);
+    htc_fast_wave    = (entropy_in_slots || model == samurai::TwoFluidModel::HTC_BN_Energy);
 
     // Create empty mesh
     auto config = Config().min_level(sim_param.min_level).max_level(sim_param.max_level).
@@ -386,12 +389,16 @@ TwoFluidSolver<dim>::get_max_lambda() const {
                               }
 
                               // The fast wave of the HTC models is not bounded by |u_k| + c_k (1D)
-                              if(entropy_in_slots) {
-                                const auto V_loc = Y1_loc*vel1_loc[0] + (static_cast<Number>(1.0) - Y1_loc)*vel2_loc[0];
+                              if(htc_fast_wave) {
+                                const auto V_loc  = Y1_loc*vel1_loc[0] + (static_cast<Number>(1.0) - Y1_loc)*vel2_loc[0];
+                                const auto s1_loc = (entropy_in_slots) ?
+                                                    m1E1_loc*inv_m1_loc : EOS_phase1.s_value_Rhoe(rho1_loc, e1_loc);
+                                const auto s2_loc = (entropy_in_slots) ?
+                                                    m2E2_loc*inv_m2_loc : EOS_phase2.s_value_Rhoe(rho2_loc, e2_loc);
                                 local_res = std::max(std::abs(V_loc) + std::abs(vel1_loc[0] - vel2_loc[0])
                                                      + samurai::HTC_fast_speed(EOS_phase1, EOS_phase2, Y1_loc,
-                                                                               rho1_loc, p1_loc, m1E1_loc*inv_m1_loc,
-                                                                               rho2_loc, p2_loc, m2E2_loc*inv_m2_loc),
+                                                                               rho1_loc, p1_loc, s1_loc,
+                                                                               rho2_loc, p2_loc, s2_loc),
                                                      local_res);
                               }
                             }

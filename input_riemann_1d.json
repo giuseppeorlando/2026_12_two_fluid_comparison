@@ -10,6 +10,7 @@
  "model": "all_topology",
  "closure": "u1p2",
  "force_f": true,
+ "phase_energies": true,
  "abgrall_correction": true,
 
  "cfl": 0.9,
