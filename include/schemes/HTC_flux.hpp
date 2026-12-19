@@ -15,7 +15,7 @@ namespace samurai {
    * q = (alpha1, alpha1 rho1, rho V, alpha1 rho1 s1, alpha2 rho2, w, alpha2 rho2 s2):
    * - central flux, optionally with the Abgrall correction F = F_central - alpha Delta(p),
    *   where p = dE/dq is the main field;
-   * - centred non-conservative product V d_x(alpha1) (cell value of V, face average of alpha1);
+   * - non-conservative product V d_x(alpha1) with the midpoint rule (1/2) V(q_bar) Delta(alpha1);
    * - Rusanov viscosity on the conserved variables;
    * - entropy productions Y_k/T_k (lambda/4) Delta(q).Delta(p), which balance the energy dissipated by the viscosity.
    * The left and right cells of a face receive different contributions, so that the flux is of non-conservative type.
@@ -44,12 +44,11 @@ namespace samurai {
                                  FluxValue<cfg>& f,
                                  FluxValue<cfg>& main_field,
                                  Number& energy_flux,
-                                 Number& V,
                                  Number& Y1,
                                  Number& T1,
                                  Number& T2,
                                  Number& lambda) const;
-    // Physical flux, main field, energy flux, mixture velocity, mass fraction, temperatures
+    // Physical flux, main field, energy flux, mass fraction, temperatures
     // and maximum wave speed of a state
 
     void compute_discrete_flux(const FluxValue<cfg>& qL,
@@ -73,7 +72,6 @@ namespace samurai {
                                                FluxValue<cfg>& f,
                                                FluxValue<cfg>& main_field,
                                                Number& energy_flux,
-                                               Number& V,
                                                Number& Y1,
                                                Number& T1,
                                                Number& T2,
@@ -92,7 +90,7 @@ namespace samurai {
     const auto inv_rho = static_cast<Number>(1.0)/rho;
     Y1                 = m1*inv_rho;
     const auto Y2      = static_cast<Number>(1.0) - Y1;
-    V                  = rhoV*inv_rho;
+    const auto V       = rhoV*inv_rho;
     const auto vel1    = V + Y2*w; // u1 = V + Y2 w
     const auto vel2    = V - Y1*w; // u2 = V - Y1 w
 
@@ -155,25 +153,28 @@ namespace samurai {
                                              FluxValue<cfg>& F_plus) {
     // Quantities of the left state
     FluxValue<cfg> f_L, main_field_L;
-    Number energy_flux_L, V_L, Y1_L, T1_L, T2_L, lambda_L;
-    evaluate_HTC_quantities(qL, f_L, main_field_L, energy_flux_L, V_L, Y1_L, T1_L, T2_L, lambda_L);
+    Number energy_flux_L, Y1_L, T1_L, T2_L, lambda_L;
+    evaluate_HTC_quantities(qL, f_L, main_field_L, energy_flux_L, Y1_L, T1_L, T2_L, lambda_L);
 
     // Quantities of the right state
     FluxValue<cfg> f_R, main_field_R;
-    Number energy_flux_R, V_R, Y1_R, T1_R, T2_R, lambda_R;
-    evaluate_HTC_quantities(qR, f_R, main_field_R, energy_flux_R, V_R, Y1_R, T1_R, T2_R, lambda_R);
+    Number energy_flux_R, Y1_R, T1_R, T2_R, lambda_R;
+    evaluate_HTC_quantities(qR, f_R, main_field_R, energy_flux_R, Y1_R, T1_R, T2_R, lambda_R);
 
     // Jumps and central flux
     const FluxValue<cfg> delta_q          = qR - qL;
     const FluxValue<cfg> delta_main_field = main_field_R - main_field_L;
     FluxValue<cfg> F_face                 = static_cast<Number>(0.5)*(f_L + f_R);
 
-    // Non-conservative product V d_x(alpha1): cell value of V times the jump to the face average of alpha1
+    // Non-conservative product V d_x(alpha1): midpoint rule D = (1/2) B(q_bar) Delta(q), with q_bar = (qL + qR)/2,
+    // the same for the left and the right cell (Thomann and Dumbser, J. Sci. Comput. 2023)
+    const auto V_bar = (qL(Indices::RHO_V_INDEX) + qR(Indices::RHO_V_INDEX))/
+                       (qL(Indices::ALPHA1_RHO1_INDEX) + qL(Indices::ALPHA2_RHO2_INDEX) +
+                        qR(Indices::ALPHA1_RHO1_INDEX) + qR(Indices::ALPHA2_RHO2_INDEX)); // V(q_bar)
     FluxValue<cfg> D_minus, D_plus;
     D_minus.fill(static_cast<Number>(0.0));
-    D_plus.fill(static_cast<Number>(0.0));
-    D_minus(Indices::ALPHA1_INDEX) = V_L*static_cast<Number>(0.5)*delta_q(Indices::ALPHA1_INDEX); // left cell
-    D_plus(Indices::ALPHA1_INDEX)  = V_R*static_cast<Number>(0.5)*delta_q(Indices::ALPHA1_INDEX); // right cell
+    D_minus(Indices::ALPHA1_INDEX) = V_bar*static_cast<Number>(0.5)*delta_q(Indices::ALPHA1_INDEX);
+    D_plus = D_minus;
 
     // Abgrall correction: F_face - alpha Delta(p), with alpha such that
     // p_L.(F - f_L + D_minus) + p_R.(f_R - F + D_plus) = Delta(energy flux)
