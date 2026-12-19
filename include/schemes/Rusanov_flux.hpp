@@ -247,18 +247,23 @@ namespace samurai {
     // Compute the flux
     auto lambda = std::max(std::max(std::abs(vel1_L_d) + c1_L, std::abs(vel1_R_d) + c1_R),
                            std::max(std::abs(vel2_L_d) + c2_L, std::abs(vel2_R_d) + c2_R));
-    if(this->model == TwoFluidModel::HTC_BN) {
+    if(this->model == TwoFluidModel::HTC_BN || this->model == TwoFluidModel::HTC_BN_Energy) {
       // The fast wave of HTC is not bounded by |u_k| + c_k: use |V| + |w| + fast speed at w = 0
+      const bool entropy_in_slots = (this->model == TwoFluidModel::HTC_BN);
+      const auto s1_L  = entropy_in_slots ? m1E1_L*inv_m1_L : this->EOS_phase1.s_value_Rhoe(rho1_L, e1_L);
+      const auto s2_L  = entropy_in_slots ? m2E2_L*inv_m2_L : this->EOS_phase2.s_value_Rhoe(rho2_L, e2_L);
+      const auto s1_R  = entropy_in_slots ? m1E1_R*inv_m1_R : this->EOS_phase1.s_value_Rhoe(rho1_R, e1_R);
+      const auto s2_R  = entropy_in_slots ? m2E2_R*inv_m2_R : this->EOS_phase2.s_value_Rhoe(rho2_R, e2_R);
       const auto Y1_L  = m1_L/(m1_L + m2_L);
       const auto V_L   = Y1_L*vel1_L_d + (static_cast<Number>(1.0) - Y1_L)*vel2_L_d;
       const auto lam_L = std::abs(V_L) + std::abs(vel1_L_d - vel2_L_d)
                        + HTC_fast_speed(this->EOS_phase1, this->EOS_phase2, Y1_L,
-                                        rho1_L, p1_L, m1E1_L*inv_m1_L, rho2_L, p2_L, m2E2_L*inv_m2_L);
+                                        rho1_L, p1_L, s1_L, rho2_L, p2_L, s2_L);
       const auto Y1_R  = m1_R/(m1_R + m2_R);
       const auto V_R   = Y1_R*vel1_R_d + (static_cast<Number>(1.0) - Y1_R)*vel2_R_d;
       const auto lam_R = std::abs(V_R) + std::abs(vel1_R_d - vel2_R_d)
                        + HTC_fast_speed(this->EOS_phase1, this->EOS_phase2, Y1_R,
-                                        rho1_R, p1_R, m1E1_R*inv_m1_R, rho2_R, p2_R, m2E2_R*inv_m2_R);
+                                        rho1_R, p1_R, s1_R, rho2_R, p2_R, s2_R);
       lambda = std::max(lambda, std::max(lam_L, lam_R));
     }
 

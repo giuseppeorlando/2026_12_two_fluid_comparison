@@ -51,6 +51,7 @@ int main(int argc, char* argv[]) {
   sim_param.model              = input.value("model", "all_topology");
   sim_param.closure            = input.value("closure", "u1p2");
   sim_param.force_f            = input.value("force_f", true);
+  sim_param.phase_energies     = input.value("phase_energies", true);
   sim_param.abgrall_correction = input.value("abgrall_correction", true);
 
   // Numerical parameters
@@ -86,6 +87,9 @@ int main(int argc, char* argv[]) {
                  ->capture_default_str()->group("Model parameters");
   app.add_option("--force_f", sim_param.force_f,
                  "Include the force f = rho Y1 Y2 (s1 grad(T1) - s2 grad(T2)) (only for htc_bn)")
+                 ->capture_default_str()->group("Model parameters");
+  app.add_option("--phase_energies", sim_param.phase_energies,
+                 "Use the phase total energies instead of the phase entropies (only for htc_bn)")
                  ->capture_default_str()->group("Model parameters");
   app.add_option("--abgrall_correction", sim_param.abgrall_correction,
                  "Apply the Abgrall correction (only for htc)")

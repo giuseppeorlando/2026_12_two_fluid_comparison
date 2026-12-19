@@ -10,6 +10,7 @@
  "model": "htc",              // all_topology, bn, htc_bn, htc
  "closure": "u1p2",           // only bn: u1p2, u2p1, all_topology
  "force_f": true,             // only htc_bn: true, false
+ "phase_energies": true,      // only htc_bn: true (phase energies), false (phase entropies)
  "abgrall_correction": true,  // only htc: true, false
 
  "cfl": 0.9,
