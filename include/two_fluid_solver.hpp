@@ -205,6 +205,9 @@ TwoFluidSolver<dim>::TwoFluidSolver(const xt::xtensor_fixed<double, xt::xshape<d
       if(dim != 1) {
         throw std::invalid_argument("The model all_topology_htc is implemented only in 1D");
       }
+      #ifdef ORDER_2
+        throw std::invalid_argument("The model all_topology_htc is implemented only at first order");
+      #endif
       model = samurai::TwoFluidModel::AllTopology_HTC;
       print("Model: all_topology_htc " + std::string(sim_param.abgrall_correction ? "with" : "without") +
             " Abgrall correction\n");
