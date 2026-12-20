@@ -19,6 +19,12 @@ namespace samurai {
    * - Rusanov viscosity on the conserved variables;
    * - entropy productions Y_k/T_k (lambda/4) Delta(q).Delta(p), which balance the energy dissipated by the viscosity.
    * The left and right cells of a face receive different contributions, so that the flux is of non-conservative type.
+   * With the model AllTopology_HTC the same scheme is applied to the all-topology model written in the same variables:
+   * - the entropies are transported with the phase velocities, with fluxes alpha_k rho_k s_k u_k;
+   * - the relative velocity equation contains the non-conservative product s1 d_x(T1) - s2 d_x(T2), discretized
+   *   with the midpoint rule (1/2) (s1(q_bar) Delta(T1) - s2(q_bar) Delta(T2));
+   * - the energy flux is sum_k u_k (alpha_k rho_k E_k + alpha_k p_k), without the artificial heat flux of HTC;
+   * - the wave speed is max_k(|u_k| + c_k).
    */
   template<class Field>
   class HTCFlux: public Flux<Field> {
@@ -30,8 +36,10 @@ namespace samurai {
 
     HTCFlux(const EOS<Number>& EOS_phase1_,
             const EOS<Number>& EOS_phase2_,
+            const TwoFluidModel model_,
             const bool abgrall_correction_); // Constructor which accepts in input
-                                             // the equations of state of the two phases
+                                             // the equations of state of the two phases,
+                                             // the model (HTC or AllTopology_HTC)
                                              // and whether to apply the Abgrall correction
 
     virtual decltype(make_flux_based_scheme(std::declval<FluxDefinition<cfg>>())) make_flux() override;
@@ -62,8 +70,11 @@ namespace samurai {
   template<class Field>
   HTCFlux<Field>::HTCFlux(const EOS<Number>& EOS_phase1_,
                           const EOS<Number>& EOS_phase2_,
+                          const TwoFluidModel model_,
                           const bool abgrall_correction_):
-    Flux<Field>(EOS_phase1_, EOS_phase2_, TwoFluidModel::HTC), abgrall_correction(abgrall_correction_) {}
+    Flux<Field>(EOS_phase1_, EOS_phase2_, model_), abgrall_correction(abgrall_correction_) {
+      assert(uses_HTC_variables(model_));
+    }
 
   // Physical flux, main field and energy flux of a state
   //
@@ -117,14 +128,16 @@ namespace samurai {
     const auto Ec1 = mu1 - mu2 + (static_cast<Number>(1.0) - static_cast<Number>(2.0)*Y1)*
                                  static_cast<Number>(0.5)*w*w;                   // dE/dc1 divided by rho
 
-    // Physical flux (the non-conservative product V d_x(alpha1) is treated separately)
+    // Physical flux (the non-conservative products are treated separately); the entropies are transported
+    // with V (HTC) or with u_k (AllTopology_HTC)
+    const bool all_topology = (this->model == TwoFluidModel::AllTopology_HTC);
     f(Indices::ALPHA1_INDEX)         = static_cast<Number>(0.0);
     f(Indices::ALPHA1_RHO1_INDEX)    = m1*vel1;
     f(Indices::RHO_V_INDEX)          = rhoV*V + p + rho*w*Ew;
-    f(Indices::ALPHA1_RHO1_S1_INDEX) = sigma1*V;
+    f(Indices::ALPHA1_RHO1_S1_INDEX) = sigma1*(all_topology ? vel1 : V);
     f(Indices::ALPHA2_RHO2_INDEX)    = m2*vel2;
     f(Indices::W_INDEX)              = V*w + Ec1;
-    f(Indices::ALPHA2_RHO2_S2_INDEX) = sigma2*V;
+    f(Indices::ALPHA2_RHO2_S2_INDEX) = sigma2*(all_topology ? vel2 : V);
 
     // Main field p = dE/dq, with E = m1 e1 + m2 e2 + rho V^2/2 + rho Y1 Y2 w^2/2
     main_field(Indices::ALPHA1_INDEX)         = p2 - p1;
@@ -135,13 +148,23 @@ namespace samurai {
     main_field(Indices::W_INDEX)              = rho*Ew;
     main_field(Indices::ALPHA2_RHO2_S2_INDEX) = T2;
 
-    // Energy flux (Thomann and Dumbser, eq. (7))
+    // Energy flux (Thomann and Dumbser, eq. (7)); for the all-topology model the artificial heat flux
+    // -rho Y1 Y2 w (T1 s1 - T2 s2) is removed, so that the energy flux is sum_k u_k (alpha_k rho_k E_k + alpha_k p_k)
     const auto E = m1*e1 + m2*e2 + static_cast<Number>(0.5)*rhoV*V + static_cast<Number>(0.5)*rho*w*Ew;
     energy_flux  = V*(E + p) + rho*V*w*Ew + rho*Ec1*Ew;
+    if(all_topology) {
+      energy_flux += rho*Ew*(T1*s1 - T2*s2); // rho Y1 Y2 w (T1 s1 - T2 s2)
+    }
 
     // Maximum wave speed
-    lambda = std::abs(V) + std::abs(w) +
-             HTC_fast_speed(this->EOS_phase1, this->EOS_phase2, Y1, rho1, p1, s1, rho2, p2, s2);
+    if(all_topology) {
+      lambda = std::max(std::abs(vel1) + this->EOS_phase1.c_value_RhoP(rho1, p1),
+                        std::abs(vel2) + this->EOS_phase2.c_value_RhoP(rho2, p2));
+    }
+    else {
+      lambda = std::abs(V) + std::abs(w) +
+               HTC_fast_speed(this->EOS_phase1, this->EOS_phase2, Y1, rho1, p1, s1, rho2, p2, s2);
+    }
   }
 
   // Implementation of the flux for the left and the right cell of a face
@@ -174,6 +197,16 @@ namespace samurai {
     FluxValue<cfg> D_minus, D_plus;
     D_minus.fill(static_cast<Number>(0.0));
     D_minus(Indices::ALPHA1_INDEX) = V_bar*static_cast<Number>(0.5)*delta_q(Indices::ALPHA1_INDEX);
+
+    // Non-conservative product s1 d_x(T1) - s2 d_x(T2) of the all-topology model in the relative velocity equation,
+    // with the same midpoint rule (T_k is the component of the main field associated with alpha_k rho_k s_k)
+    if(this->model == TwoFluidModel::AllTopology_HTC) {
+      const auto s1_bar = (qL(Indices::ALPHA1_RHO1_S1_INDEX) + qR(Indices::ALPHA1_RHO1_S1_INDEX))/
+                          (qL(Indices::ALPHA1_RHO1_INDEX) + qR(Indices::ALPHA1_RHO1_INDEX)); // s1(q_bar)
+      const auto s2_bar = (qL(Indices::ALPHA2_RHO2_S2_INDEX) + qR(Indices::ALPHA2_RHO2_S2_INDEX))/
+                          (qL(Indices::ALPHA2_RHO2_INDEX) + qR(Indices::ALPHA2_RHO2_INDEX)); // s2(q_bar)
+      D_minus(Indices::W_INDEX) = static_cast<Number>(0.5)*(s1_bar*(T1_R - T1_L) - s2_bar*(T2_R - T2_L));
+    }
     D_plus = D_minus;
 
     // Abgrall correction: F_face - alpha Delta(p), with alpha such that

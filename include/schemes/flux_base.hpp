@@ -32,8 +32,19 @@ namespace samurai {
    * HTC         -> HTC model in conservative form (Thomann and Dumbser, J. Sci. Comput. 2023, no thermal impulses),
    *                with state (alpha1, alpha1 rho1, rho V, alpha1 rho1 s1, alpha2 rho2, w, alpha2 rho2 s2)
    *                and the scheme of the same paper, with or without the Abgrall correction (1D only)
+   * AllTopology_HTC -> all-topology model in the variables of the HTC model in conservative form, solved with the
+   *                    scheme of Thomann and Dumbser: the entropies alpha_k rho_k s_k are transported with u_k and the
+   *                    relative velocity equation contains the non-conservative product s1 d_x(T1) - s2 d_x(T2)
+   *                    (1D only)
    */
-  enum class TwoFluidModel {AllTopology, BN, HTC_BN, HTC_BN_Energy, HTC};
+  enum class TwoFluidModel {AllTopology, BN, HTC_BN, HTC_BN_Energy, HTC, AllTopology_HTC};
+
+  /**
+   * The state is (alpha1, alpha1 rho1, rho V, alpha1 rho1 s1, alpha2 rho2, w, alpha2 rho2 s2) (HTC and AllTopology_HTC)
+   */
+  inline bool uses_HTC_variables(const TwoFluidModel model) {
+    return model == TwoFluidModel::HTC || model == TwoFluidModel::AllTopology_HTC;
+  }
 
   /**
    * Closure of the Baer-Nunziato model, uI = beta u1 + (1 - beta) u2, pI = chi p1 + (1 - chi) p2,

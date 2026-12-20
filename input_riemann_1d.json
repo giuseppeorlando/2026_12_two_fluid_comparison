@@ -7,11 +7,11 @@
  "test_case": "riemann_1d",
  "test_case_param": "include/test_cases/cases/riemann_1d/chs_2017_weak.json",
 
- "model": "all_topology",     // all_topology, bn, htc_bn, htc
+ "model": "all_topology",     // all_topology, bn, htc_bn, htc, all_topology_htc
  "closure": "u1p2",           // only bn: u1p2, u2p1, all_topology
  "force_f": true,             // only htc_bn: true, false
  "phase_energies": true,      // only htc_bn: true (phase energies), false (phase entropies)
- "abgrall_correction": true,  // only htc: true, false
+ "abgrall_correction": true,  // only htc, all_topology_htc: true, false
 
  "cfl": 0.9,
 

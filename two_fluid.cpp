@@ -80,7 +80,7 @@ int main(int argc, char* argv[]) {
   app.add_option("--Tf", sim_param.Tf, "Final time")->capture_default_str()->group("Physical parameters");
 
   // Model parameters
-  app.add_option("--model", sim_param.model, "Two-fluid model (all_topology, bn, htc_bn or htc)")
+  app.add_option("--model", sim_param.model, "Two-fluid model (all_topology, bn, htc_bn, htc or all_topology_htc)")
                  ->capture_default_str()->group("Model parameters");
   app.add_option("--closure", sim_param.closure,
                  "Closure of the Baer-Nunziato model (u1p2, u2p1 or all_topology, only for bn)")
@@ -92,7 +92,7 @@ int main(int argc, char* argv[]) {
                  "Use the phase total energies instead of the phase entropies (only for htc_bn)")
                  ->capture_default_str()->group("Model parameters");
   app.add_option("--abgrall_correction", sim_param.abgrall_correction,
-                 "Apply the Abgrall correction (only for htc)")
+                 "Apply the Abgrall correction (only for htc and all_topology_htc)")
                  ->capture_default_str()->group("Model parameters");
 
   // Numerical parameters
