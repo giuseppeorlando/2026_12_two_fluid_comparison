@@ -1,0 +1,21 @@
+// Test case 2 of Lochon et al. (ESAIM: M2AN 2016), as in the original repository
+// (1D_RIEMANN/TEST_CASE_2_LOCHON_M2AN_2016): the original and the modified configuration differ only in c_v_2
+{
+ "xd": 0.5,
+
+ "alpha1L": 0.8,
+ "rho1L": 1.0,
+ "u1L": 0.0,
+ "p1L": 1.0,
+ "rho2L": 0.2,
+ "u2L": 0.0,
+ "p2L": 0.3,
+
+ "alpha1R": 0.3,
+ "rho1R": 1.0,
+ "u1R": 0.0,
+ "p1R": 1.0,
+ "rho2R": 1.0,
+ "u2R": 0.0,
+ "p2R": 1.0
+}

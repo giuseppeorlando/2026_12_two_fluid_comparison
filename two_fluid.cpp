@@ -32,7 +32,7 @@ int main(int argc, char* argv[]) {
     std::cerr << "Cannot open the input file '" << input_file << "'" << std::endl;
     return 1;
   }
-  json input = json::parse(ifs);
+  json input = json::parse(ifs, nullptr, true, true); // comments (// and /* */) are allowed
 
   // Set and declare simulation parameters
   using Number = TwoFluidSolver<dim>::Number;
@@ -65,7 +65,7 @@ int main(int argc, char* argv[]) {
 
   // Test case
   sim_param.test_case       = input.value("test_case", "riemann_1d");
-  sim_param.test_case_param = input.value("test_case_param", "include/test_cases/cases/riemann_1d/riemann_1d.json");
+  sim_param.test_case_param = input.value("test_case_param", "include/test_cases/cases/riemann_1d/chs_2017.json");
 
   // Allow for parsing from command line
   // Physical parameters

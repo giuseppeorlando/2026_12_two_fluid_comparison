@@ -1,3 +1,5 @@
+// Test case 2 of CHS (J. Comput. Phys. 2017), modified configuration of the original repository
+// (https://hpc-maths.github.io/2025_09_two_fluid_all_topology/): strong shock, p_R = 0.1
 {
  "xd": 0.7,
 

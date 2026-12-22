@@ -73,7 +73,7 @@ Riemann1D<Field>::Riemann1D(const std::string& param_file) {
   if(!ifs) {
     throw std::runtime_error("Riemann1D: cannot open the parameter file '" + param_file + "'");
   }
-  const auto input = nlohmann::json::parse(ifs);
+  const auto input = nlohmann::json::parse(ifs, nullptr, true, true); // comments (// and /* */) are allowed
 
   xd = input.value("xd", static_cast<Number>(0.7));
 

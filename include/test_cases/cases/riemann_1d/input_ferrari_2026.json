@@ -1,0 +1,33 @@
+{
+ "xL": -0.5,
+ "xR": 0.5,
+
+ "Tf": 0.2,
+
+ "test_case": "riemann_1d",
+ "test_case_param": "include/test_cases/cases/riemann_1d/ferrari_2026.json",
+
+ "model": "htc",              // all_topology, bn, htc
+ "closure": "u1p2",           // only bn: u1p2, u2p1, all_topology
+ "abgrall_correction": true,  // only htc: true, false
+
+ "cfl": 0.9,
+
+ "min-level": 10,
+ "max-level": 10,
+
+ "save-dir": "RESULTS/riemann_1d_ferrari_2026",
+ "nfiles": 10,
+
+ "gamma_1": 1.4,
+ "pi_infty_1": 0.0,
+ "q_infty_1": 0.0,
+ "c_v_1": 2.0,
+ "q_prime_1": -1.83258146374831,
+
+ "gamma_2": 1.6,
+ "pi_infty_2": 0.0,
+ "q_infty_2": 0.0,
+ "c_v_2": 2.0,
+ "q_prime_2": -1.0216512475319814
+}

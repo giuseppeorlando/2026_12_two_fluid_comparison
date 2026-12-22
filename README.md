@@ -47,4 +47,8 @@ To add a new test case:
 2. include it and add the corresponding branch in `include/test_cases/test_case_factory.hpp`.
 
 Available test cases:
-- `riemann_1d`: 1D Riemann problem (parameters in `include/test_cases/cases/riemann_1d/riemann_1d.json`).
+- `riemann_1d`: 1D Riemann problem, with parameters in `include/test_cases/cases/riemann_1d/`: `chs_2017.json` (test case 2 of CHS 2017, modified configuration, strong shock), `chs_2017_weak.json` (same with p_R = 500, default), `lochon_2016.json` (test case 2 of Lochon et al., ESAIM: M2AN 2016) and `ferrari_2026.json` (multiphase shock tube of Ferrari, Peshkov, Dumbser, arXiv:2610.23247, 2026). These files contain the initial and boundary conditions; the complete input files of each test case, with the domain, the final time and the parameters of the equations of state, are in the same folder (`input_chs_2017.json`, `input_lochon_2016_original.json`, `input_lochon_2016_modified_cv.json`, `input_ferrari_2026.json`), e.g.
+
+```bash
+./two_fluid include/test_cases/cases/riemann_1d/input_lochon_2016_original.json
+```

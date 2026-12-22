@@ -5,11 +5,11 @@
  "Tf": 0.007,
 
  "test_case": "riemann_1d",
- "test_case_param": "include/test_cases/cases/riemann_1d/riemann_1d.json",
+ "test_case_param": "include/test_cases/cases/riemann_1d/chs_2017_weak.json",
 
- "model": "all_topology",
- "closure": "u1p2",
- "abgrall_correction": true,
+ "model": "all_topology",     // all_topology, bn, htc
+ "closure": "u1p2",           // only bn: u1p2, u2p1, all_topology
+ "abgrall_correction": true,  // only htc: true, false
 
  "cfl": 0.9,
 
@@ -28,6 +28,6 @@
  "gamma_2": 1.4,
  "pi_infty_2": 0.0,
  "q_infty_2": 0.0,
- "c_v_2": 1.040e6,
+ "c_v_2": 1.040e3,
  "q_prime_2": 0.0
 }
