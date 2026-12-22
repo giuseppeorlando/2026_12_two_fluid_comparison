@@ -129,6 +129,10 @@ private:
 
   void save(const std::string& suffix); // Routine to save the results
 
+  void save_output_data(); // Save the primitive variables in a text file (1D only, gathered on rank 0 with MPI)
+
+  bool is_root() const; // Check if the current process is rank 0 (always true without MPI)
+
   void print(const std::string& message) const; // Print a message (only from rank 0 with MPI)
 };
 
@@ -288,18 +292,26 @@ void TwoFluidSolver<dim>::create_fields() {
 // FOCUS NOW ON THE AUXILIARY FUNCTIONS
 /////////////////////////////////////////////////////////////
 
+// Check if the current process is rank 0 (always true without MPI)
+//
+template<std::size_t dim>
+bool TwoFluidSolver<dim>::is_root() const {
+  #ifdef SAMURAI_WITH_MPI
+    int rank;
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    return rank == 0;
+  #else
+    return true;
+  #endif
+}
+
 // Print a message (only from rank 0 with MPI)
 //
 template<std::size_t dim>
 void TwoFluidSolver<dim>::print(const std::string& message) const {
-  #ifdef SAMURAI_WITH_MPI
-    int rank;
-    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-    if(rank != 0) {
-      return;
-    }
-  #endif
-  std::cout << message << std::endl;
+  if(is_root()) {
+    std::cout << message << std::endl;
+  }
 }
 
 // Compute the estimate of the maximum eigenvalue for CFL condition
@@ -569,6 +581,62 @@ void TwoFluidSolver<dim>::save(const std::string& suffix) {
                 delta_pres, delta_temp, delta_vel);
 }
 
+// Save the primitive variables in a text file (1D only). With MPI the cells of all the subdomains are gathered on
+// rank 0 in rank order, which is the order of the cell centers for the uniform mesh
+//
+template<std::size_t dim>
+void TwoFluidSolver<dim>::save_output_data() {
+  static constexpr std::size_t n_cols = 8;
+
+  std::vector<double> data;
+  samurai::for_each_cell(mesh,
+                         [&](const auto& cell)
+                         {
+                           data.insert(data.end(),
+                                       {static_cast<double>(cell.center()[0]),
+                                        static_cast<double>(conserved_variables[cell](Indices::ALPHA1_INDEX)),
+                                        static_cast<double>(rho1[cell]),
+                                        static_cast<double>(vel1[cell][0]),
+                                        static_cast<double>(p1[cell]),
+                                        static_cast<double>(rho2[cell]),
+                                        static_cast<double>(vel2[cell][0]),
+                                        static_cast<double>(p2[cell])});
+                         });
+
+  #ifdef SAMURAI_WITH_MPI
+    int n_ranks_int;
+    MPI_Comm_size(MPI_COMM_WORLD, &n_ranks_int);
+    const auto n_ranks    = static_cast<std::size_t>(n_ranks_int);
+    const auto local_size = static_cast<int>(data.size());
+    std::vector<int> sizes(n_ranks),
+                     displs(n_ranks, 0);
+    MPI_Gather(&local_size, 1, MPI_INT, sizes.data(), 1, MPI_INT, 0, MPI_COMM_WORLD);
+    std::vector<double> global_data;
+    if(is_root()) {
+      for(std::size_t r = 1; r < n_ranks; ++r) {
+        displs[r] = displs[r - 1] + sizes[r - 1];
+      }
+      global_data.resize(static_cast<std::size_t>(displs.back() + sizes.back()));
+    }
+    MPI_Gatherv(data.data(), local_size, MPI_DOUBLE,
+                global_data.data(), sizes.data(), displs.data(), MPI_DOUBLE, 0, MPI_COMM_WORLD);
+    data = std::move(global_data);
+  #endif
+
+  if(!is_root()) {
+    return;
+  }
+  output_data.open(path.string() + "/output_data.dat", std::ofstream::out);
+  output_data << std::setprecision(10);
+  for(std::size_t i = 0; i < data.size(); i += n_cols) {
+    for(std::size_t j = 0; j < n_cols; ++j) {
+      output_data << std::setw(20) << std::left << data[i + j];
+    }
+    output_data << std::endl;
+  }
+  output_data.close();
+}
+
 //////////////////////////////////////////////////////////////
 // IMPLEMENT THE FUNCTION THAT EFFECTIVELY SOLVES THE PROBLEM
 /////////////////////////////////////////////////////////////
@@ -618,9 +686,11 @@ void TwoFluidSolver<dim>::run(const std::size_t nfiles) {
   // Save the initial condition
   const std::string suffix_init = (nfiles != 1) ? "_ite_" + Utilities::unsigned_to_string(0) : "";
   save(suffix_init);
-  time_data.open(path.string() + "/time_save.dat", std::ofstream::out);
-  time_data << static_cast<Number>(t0) << std::endl;
-  time_data.close();
+  if(is_root()) {
+    time_data.open(path.string() + "/time_save.dat", std::ofstream::out);
+    time_data << static_cast<Number>(t0) << std::endl;
+    time_data.close();
+  }
 
   // Set mesh size
   const auto dx = static_cast<Number>(mesh.cell_length(mesh.max_level()));
@@ -652,29 +722,16 @@ void TwoFluidSolver<dim>::run(const std::size_t nfiles) {
       const std::string suffix = (nfiles != 1) ? "_ite_" + Utilities::unsigned_to_string(++nsave) : "";
       save(suffix);
 
-      // Save the instant of the saving
-      time_data.open(path.string() + "/time_save.dat", std::ios_base::app);
-      time_data << t << std::endl;
-      time_data.close();
+      // Save the instant of the saving (only from rank 0 with MPI)
+      if(is_root()) {
+        time_data.open(path.string() + "/time_save.dat", std::ios_base::app);
+        time_data << t << std::endl;
+        time_data.close();
+      }
 
       // Save the primitive variables in a text file (1D only)
       if constexpr(dim == 1) {
-        output_data.open(path.string() + "/output_data.dat", std::ofstream::out);
-        samurai::for_each_cell(mesh,
-                               [&](const auto& cell)
-                               {
-                                 output_data << std::setprecision(10)
-                                             << std::setw(20) << std::left << cell.center()[0]
-                                             << std::setw(20) << std::left << conserved_variables[cell](Indices::ALPHA1_INDEX)
-                                             << std::setw(20) << std::left << rho1[cell]
-                                             << std::setw(20) << std::left << vel1[cell][0]
-                                             << std::setw(20) << std::left << p1[cell]
-                                             << std::setw(20) << std::left << rho2[cell]
-                                             << std::setw(20) << std::left << vel2[cell][0]
-                                             << std::setw(20) << std::left << p2[cell]
-                                             << std::endl;
-                               });
-        output_data.close();
+        save_output_data();
       }
     }
   }
