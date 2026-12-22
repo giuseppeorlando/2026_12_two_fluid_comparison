@@ -15,5 +15,7 @@
  "p1R": 0.1,
  "rho2R": 0.125,
  "u2R": 0.0,
- "p2R": 0.1
+ "p2R": 0.1,
+
+ "bc": "neumann" // neumann (homogeneous), dirichlet (left and right states)
 }

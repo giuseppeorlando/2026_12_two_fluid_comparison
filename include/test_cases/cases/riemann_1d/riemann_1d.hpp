@@ -17,7 +17,9 @@
  * Test case: 1D Riemann problem.
  * The left state is imposed for x <= xd, the right state otherwise. Each state is given
  * in terms of the primitive variables (alpha1, rho1, u1, p1, rho2, u2, p2).
- * The same states are imposed at the left and right boundaries through the Default boundary condition.
+ * Boundary conditions, selected through the key "bc": "neumann" imposes homogeneous Neumann conditions (ghost
+ * cells equal to the interior cells, so that the waves leave the domain), "dirichlet" imposes the left and right
+ * states in the ghost cells (Default boundary condition).
  *
  * Parameter file (json), with the default values in brackets:
  *   "xd" [0.7]: location of the initial discontinuity
@@ -25,6 +27,7 @@
  *   "rho2L" [1.0], "u2L" [-26.0], "p2L" [1000.0]: left state
  *   "alpha1R" [0.3], "rho1R" [1.0], "u1R" [-10.0], "p1R" [0.1],
  *   "rho2R" [1.0], "u2R" [-26.0], "p2R" [0.1]: right state
+ *   "bc" ["neumann"]: boundary conditions ("neumann" or "dirichlet")
  */
 template<class Field>
 class Riemann1D final: public TestCase<Field> {
@@ -60,6 +63,8 @@ private:
   PrimitiveState left_state;  // Left state
   PrimitiveState right_state; // Right state
 
+  bool neumann_bc; // Homogeneous Neumann boundary conditions (otherwise the left and right states are imposed)
+
   State prim2cons(const PrimitiveState& prim,
                   const EOS<Number>& EOS_phase1,
                   const EOS<Number>& EOS_phase2) const; // Conserved variables of a primitive state
@@ -92,6 +97,13 @@ Riemann1D<Field>::Riemann1D(const std::string& param_file) {
   right_state.rho2   = input.value("rho2R", static_cast<Number>(1.0));
   right_state.u2     = input.value("u2R", static_cast<Number>(-26.0));
   right_state.p2     = input.value("p2R", static_cast<Number>(0.1));
+
+  const std::string bc = input.value("bc", "neumann");
+  if(bc != "dirichlet" && bc != "neumann") {
+    throw std::invalid_argument("Riemann1D: unknown boundary condition '" + bc + "' "
+                                "(admitted values: neumann, dirichlet)");
+  }
+  neumann_bc = (bc == "neumann");
 }
 
 // Conserved variables of a primitive state
@@ -159,6 +171,11 @@ template<class Field>
 void Riemann1D<Field>::apply_bcs(Field& conserved_variables,
                                  const EOS<Number>& EOS_phase1,
                                  const EOS<Number>& EOS_phase2) const {
+  if(neumann_bc) {
+    samurai::make_bc<samurai::Neumann<1>>(conserved_variables); // homogeneous Neumann on all the boundaries
+    return;
+  }
+
   const auto qL = prim2cons(left_state, EOS_phase1, EOS_phase2);
   const auto qR = prim2cons(right_state, EOS_phase1, EOS_phase2);
 
